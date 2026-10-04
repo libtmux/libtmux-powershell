@@ -1,0 +1,70 @@
+name: Set up the macOS test tools
+description: Install a pinned PowerShell archive and build a pinned tmux release.
+inputs:
+  arch:
+    description: Runner architecture reported by uname and lipo.
+    required: true
+  asset_arch:
+    description: Architecture in the PowerShell archive name.
+    required: true
+  powershell:
+    description: PowerShell release.
+    required: true
+  powershell_sha256:
+    description: Published SHA-256 of the PowerShell archive.
+    required: true
+  tmux:
+    description: tmux release to build.
+    required: true
+  tmux_commit:
+    description: Full source commit of the tmux release.
+    required: true
+  tmux_root:
+    description: Absolute directory for the tmux sources and install.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify the runner architecture
+      shell: bash
+      env:
+        EXPECTED_ARCH: ${{ inputs.arch }}
+      run: test "$(uname -m)" = "${EXPECTED_ARCH}"
+
+    - name: Install official PowerShell
+      shell: bash
+      env:
+        POWERSHELL_VERSION: ${{ inputs.powershell }}
+        POWERSHELL_SHA256: ${{ inputs.powershell_sha256 }}
+        ASSET_ARCH: ${{ inputs.asset_arch }}
+      run: >-
+        pwsh -NoLogo -NoProfile
+        -File scripts/install-powershell/InstallPowerShell.ps1
+        -Version "${POWERSHELL_VERSION}"
+        -Platform "osx-${ASSET_ARCH}"
+        -Sha256 "${POWERSHELL_SHA256}"
+
+    - name: Verify the PowerShell architecture
+      shell: bash
+      env:
+        EXPECTED_ARCH: ${{ inputs.arch }}
+      run: test "$(lipo -archs "${RUNNER_TEMP}/powershell/pwsh")" = "${EXPECTED_ARCH}"
+
+    - name: Build tmux from its pinned source tag
+      shell: bash
+      env:
+        TMUX_VERSION: ${{ inputs.tmux }}
+        TMUX_SOURCE_COMMIT: ${{ inputs.tmux_commit }}
+        TMUX_ROOT: ${{ inputs.tmux_root }}
+        EXPECTED_ARCH: ${{ inputs.arch }}
+      run: >-
+        "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+        -File scripts/build-tmux-macos/BuildTmuxMacos.ps1
+        -Version "${TMUX_VERSION}"
+        -SourceCommit "${TMUX_SOURCE_COMMIT}"
+        -Architecture "${EXPECTED_ARCH}"
+        -Root "${TMUX_ROOT}"
+        -DependenciesFile "${RUNNER_TEMP}/tmux-build-dependencies.txt"
+        -Jobs 3
+        -GithubPath "${GITHUB_PATH}"
+        -GithubEnv "${GITHUB_ENV}"
