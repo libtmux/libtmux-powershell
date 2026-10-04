@@ -1,0 +1,133 @@
+name: powershell macOS stress
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Repetitions of every selected suite.
+        default: '10'
+      suites:
+        description: Space-separated suite names. Leave empty to repeat every suite.
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: powershell-macos-stress-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPEAT: ${{ inputs.repeat }}
+  SUITES: ${{ inputs.suites }}
+  TMUX_VERSION: '3.7c'
+  TMUX_SOURCE_COMMIT: e476c1230b958df0cb12977517d24b3dc931375b
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  package:
+    name: published dependency packages
+    uses: ./.github/workflows/package.yml
+
+  stress:
+    needs: package
+    name: ${{ matrix.label }} stress
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            artifact: macos
+            label: macOS arm64
+            minutes: 120
+          - runner: ubuntu-24.04
+            artifact: linux
+            label: Ubuntu control
+            minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: ./.github/actions/macos-toolchain
+        if: runner.os == 'macOS'
+        with:
+          arch: arm64
+          asset_arch: arm64
+          powershell: '7.4.20'
+          powershell_sha256: 7f9a2503304ee239330f5c4ccc7eef11894b095d7ccb8f9fa78a16c6ee508edc
+          tmux: ${{ env.TMUX_VERSION }}
+          tmux_commit: ${{ env.TMUX_SOURCE_COMMIT }}
+          tmux_root: ${{ runner.temp }}/tmux
+
+      - name: Install official PowerShell 7.4.20
+        if: runner.os == 'Linux'
+        run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version 7.4.20
+
+      - name: Build tmux
+        id: tmux
+        if: runner.os == 'Linux'
+        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        with:
+          ref: ${{ env.TMUX_SOURCE_COMMIT }}
+          add-to-path: 'true'
+
+      - name: Select the tmux build
+        if: runner.os == 'Linux'
+        env:
+          TMUX_BUILD: ${{ steps.tmux.outputs.binary }}
+        run: printf 'TMUX_BINARY=%s\n' "${TMUX_BUILD}" >> "${GITHUB_ENV}"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-trial-package
+          path: ${{ runner.temp }}/port-package
+
+      - name: Check the installed package bytes
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/verify-package/VerifyPackage.ps1
+          -PackageRoot "${RUNNER_TEMP}/port-package"
+          -ExpectedTmux "${TMUX_BINARY}"
+
+      - name: Test stress report collection
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/macos-stress/tests/MacosStress.Tests.ps1
+
+      - name: Repeat the selected suites
+        id: repeat
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/macos-stress/MacosStress.ps1 repeat
+          -PackageRoot "${RUNNER_TEMP}/port-package"
+          -Repeat "${REPEAT}"
+          -Suites "${SUITES}"
+          -Receipts "${RUNNER_TEMP}/receipts"
+
+      - name: Report failure counts
+        if: always() && steps.repeat.outcome != 'skipped'
+        env:
+          STRESS_RUNNER: ${{ matrix.label }}
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/macos-stress/MacosStress.ps1 report
+          -Receipts "${RUNNER_TEMP}/receipts"
+          -Label "${STRESS_RUNNER}, tmux ${TMUX_VERSION}, ${REPEAT} repetitions"
+          -Csv "${RUNNER_TEMP}/stress.csv"
+          -Summary "${GITHUB_STEP_SUMMARY}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stress-${{ matrix.artifact }}
+          path: |
+            ${{ runner.temp }}/stress.csv
+            ${{ runner.temp }}/receipts/
+          retention-days: 30
