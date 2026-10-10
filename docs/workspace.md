@@ -403,6 +403,112 @@ windows:
 See the
 [shared engine's cooperative startup example](https://github.com/libtmux/libtmux-dotnet/blob/master/src/LibTmux.Workspace/README.md#readiness-and-existing-sessions).
 
+These examples need `/bin/sh`, `stty` and `/bin/cat` on the tmux host. The
+first example creates a temporary session and starts `/bin/cat` with terminal
+echo disabled. The pane shell takes its socket path from `TMUX` and uses
+the selected tmux executable to signal readiness. The example sends one line,
+checks that `/bin/cat` prints it, and removes the session.
+
+<!-- example: workspace.12-cooperative -->
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $name = 'cooperative-' + [Guid]::NewGuid().ToString('N')
+    $tmuxPath = $server.ConnectionOptions.TmuxBinaryPath
+    $tmux = "'" + $tmuxPath.Replace("'", "'\''") + "'"
+    $yaml = @'
+session_name: SESSION_NAME
+options:
+  default-shell: /bin/sh
+  default-command: >-
+    socket="${TMUX:?}" && socket="${socket%,*}" &&
+    stty -echo && ${TMUX_BIN} -S "${socket%,*}" wait-for -S
+    "$LIBTMUX_WORKSPACE_READY" && exec /bin/cat
+windows:
+  - window_name: receiver
+    panes:
+      - shell_command: workspace-ready-input
+'@
+    $yaml = $yaml.Replace('SESSION_NAME', $name)
+    $declaration = Import-TmuxWorkspace -Yaml $yaml -ErrorAction Stop |
+        Resolve-TmuxWorkspace -BaseDirectory (Get-Location).Path `
+            -Variables @{ TMUX_BIN = $tmux } -ErrorAction Stop
+    $plan = $declaration | Get-TmuxWorkspacePlan -Server $server `
+        -Readiness Cooperative -ReadinessTimeout 2 `
+        -CompensateOnFailure -ErrorAction Stop
+    $result = $null
+    try {
+        $result = $plan | Invoke-TmuxWorkspace -Confirm:$false `
+            -ErrorAction Stop
+        $pane = $result.Windows[0].Panes[0]
+        $completion = $pane | Wait-TmuxPaneText `
+            -Pattern 'workspace-ready-input' -SimpleMatch `
+            -Timeout 3 -Confirm:$false -ErrorAction Stop
+        if ($completion.Outcome -notin 'PresentAtEntry', 'Matched') {
+            throw "Ready input wait ended with $($completion.Outcome)."
+        }
+        [pscustomobject]@{
+            Plan = $plan
+            Result = $result
+            Completion = $completion
+        }
+    } finally {
+        if ($result) {
+            $result.Session | Remove-TmuxSession -Confirm:$false
+        }
+    }
+}
+```
+
+The plan and result show the channel open, wait, close and input actions.
+
+If startup does not signal, the bounded wait stops before input is sent. This
+example deliberately times out. `Failure` holds the action and compensation
+journals, and `Current` holds a fresh snapshot.
+`-CompensateOnFailure` removes only creations identified by this application.
+Inspect the journals and live state if cleanup reports uncertainty.
+
+<!-- example: workspace.13-cooperative-timeout -->
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $name = 'cooperative-timeout-' + [Guid]::NewGuid().ToString('N')
+    $yaml = @'
+session_name: SESSION_NAME
+options:
+  default-command: exec /bin/cat
+windows:
+  - window_name: receiver
+    panes:
+      - shell_command: never-sent-input
+'@
+    $yaml = $yaml.Replace('SESSION_NAME', $name)
+    $declaration = Import-TmuxWorkspace -Yaml $yaml -ErrorAction Stop
+    $plan = $declaration | Get-TmuxWorkspacePlan -Server $server `
+        -Readiness Cooperative -ReadinessTimeout 0.25 `
+        -CompensateOnFailure -ErrorAction Stop
+    $result = $null
+    try {
+        $result = $plan | Invoke-TmuxWorkspace -Confirm:$false `
+            -ErrorAction Stop
+        throw 'Startup without a readiness signal was accepted.'
+    } catch {
+        $type = [LibTmux.Workspace.WorkspaceBuildException]
+        if ($_.Exception -isnot $type) { throw }
+        $failure = $_.Exception
+    } finally {
+        if ($result) {
+            $result.Session | Remove-TmuxSession -Confirm:$false
+        }
+    }
+    [pscustomobject]@{
+        Plan = $plan
+        Failure = $failure
+        Current = ($server | Get-TmuxSnapshot -Depth Panes -ErrorAction Stop)
+    }
+}
+```
+
 ### Host scripts
 
 A declaration's `before_script` runs on the host only when planning admits it
