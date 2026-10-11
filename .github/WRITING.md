@@ -108,7 +108,7 @@ Change it in all of them together.
   either. The example files and pages are held to 80 columns by the width
   check, the `check-example-width` action of libtmux/.github, which
   [CONTRIBUTING](CONTRIBUTING.md#build-and-check-modules) shows how to run.
-- **Not formatted:** every example: README and `docs/` fences,
+- **Not formatted:** every example: fences in every Markdown file,
   `examples/*.ps1`, and the `docs/reference/` help examples. Hold them to
   80 by hand.
 - **Runs, compiles, exempt:** `<!-- example: ID -->` over a fence copies the
