@@ -27,13 +27,13 @@ the PowerShell Gallery with PowerShell 7.4 or newer and tmux 3.3a or newer on
 Linux or WSL ([compatibility](docs/compatibility.md)):
 
 ```console
-$ Install-Module -Name LibTmux
+PS> Install-Module -Name LibTmux
 ```
 
 Or with `PSResourceGet`:
 
 ```console
-$ Install-PSResource -Name LibTmux
+PS> Install-PSResource -Name LibTmux
 ```
 
 For a source checkout, see [Install from source](#install-from-source) and
@@ -532,13 +532,13 @@ Describe a session once in YAML or JSON, review the plan, then apply it.
 Installing the workspace module also installs `LibTmux`:
 
 ```console
-$ Install-PSResource -Name LibTmux.Workspace
+PS> Install-PSResource -Name LibTmux.Workspace
 ```
 
 Import both modules:
 
 ```console
-$ Import-Module -Name LibTmux, LibTmux.Workspace -ErrorAction Stop
+PS> Import-Module -Name LibTmux, LibTmux.Workspace -ErrorAction Stop
 ```
 
 ### [`Import-TmuxWorkspace`][import-tmuxworkspace]: read a declaration
