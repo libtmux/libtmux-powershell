@@ -41,10 +41,11 @@ and unwrapped GitHub issue and pull request bodies.
 
 ### Code blocks
 
-Follow [`libtmux/.github` `WRITING.md`][org-code-blocks]: keep one paste-and-run
-command per `console` fence with a `$ ` prompt (`\` continuations, one flag per
-line) and prose explanations above the fence. Use `powershell` on PowerShell
-source fences and keep executed examples valid for their runner.
+Follow [the shared code-block rules][org-code-blocks]. Use one paste-and-run
+command per `console` fence and put its explanation above the fence. Prefix a
+POSIX shell command with `$ ` and continue it with a backslash. Prefix a
+PowerShell command with `PS> ` and continue it with a backtick. Put one flag
+on each continuation line. Use `powershell` for PowerShell source examples.
 
 ## Examples
 
@@ -119,6 +120,9 @@ Change it in all of them together.
   Edit `examples/Guides.ps1`, then copy the region into every fence with its
   ID; `pwsh -NoLogo -NoProfile -File tests/GuideExamples.Tests.ps1` fails on
   drift. Edit `docs/reference/` and run `eng/Help.ps1` to rebuild the MAML.
+
+To name a value in a PowerShell command, wrap the block in `PS> & {` … `}`
+so it stays one command.
 
 Bad, over 80:
 
