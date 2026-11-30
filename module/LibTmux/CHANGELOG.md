@@ -29,6 +29,14 @@ asks for the replacement handle, which carries the new name. Before, a rename
 needed `Invoke-TmuxCommand` or `Invoke-TmuxChain` with a literal target. The
 error IDs are `Tmux.SessionRenameFailed` and `Tmux.WindowRenameFailed`. (#90)
 
+### Bug fixes
+
+- `Invoke-TmuxPaneCommand` allows up to 750 ms for shell startup in a new
+  blank pane using the default shell or a bare POSIX shell. (#123)
+- Raw commands and command chains refuse unsupported layouts before sending
+  them to tmux. Mirrored main layouts require tmux 3.5 and JSON layouts
+  require 3.8. (#123)
+
 ## 0.1.0 - 2026-10-25
 
 ### Breaking changes
