@@ -898,7 +898,8 @@ function Assert-GuideRegistration($Documents, $Sources, $Assertions) {
 }
 
 function Assert-GuideSourceFile([string[]] $Files) {
-    if (Compare-Object @('ConcurrentCommands.ps1', 'Guides.ps1', 'QuickStart.ps1') $Files) { throw 'Guide source file registration differs.' }
+    $expected = @('ConcurrentCommands.ps1', 'ControlModeJob.ps1', 'Guides.ps1', 'QuickStart.ps1')
+    if (Compare-Object $expected $Files) { throw 'Guide source file registration differs.' }
 }
 
 function Assert-GuideExecutionGroup($Groups, $Assertions) {

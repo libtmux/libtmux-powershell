@@ -490,6 +490,17 @@ Import-Module -Name LibTmux -ErrorAction Stop
 The reply is `control-demo`. The client stays connected for every command in
 the inner `try` block.
 
+The [job demo](examples/ControlModeJob.ps1) runs a shell command from your
+current directory in a split pane on tmux 3.7 or newer. It returns the pane
+ID, rendered text and exit status.
+
+The demo closes its private server on completion or timeout. `-Timeout`
+defaults to 10 seconds.
+
+```console
+$ pwsh -NoProfile -File examples/ControlModeJob.ps1 -Command 'wc -l README.md'
+```
+
 More: [reuse a control client](docs/commands.md#reuse-a-control-client).
 
 ### [`Watch-TmuxEvent`][watch-tmuxevent]: react to notifications

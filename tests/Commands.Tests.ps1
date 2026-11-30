@@ -122,7 +122,44 @@ Invoke-WithOwnedTmux {
     }
     Assert-Command $failed 'concurrent process lane discarded the native placement guard'
 
-    if (-not (Test-TmuxFeature Control)) {
+    $hasControl = Test-TmuxFeature Control
+    $demo = Join-Path $PSScriptRoot '../examples/ControlModeJob.ps1'
+    Assert-Command (Test-Path -LiteralPath $demo) 'the control-mode job demo is missing'
+    $previousTemp = $env:TMPDIR
+    try {
+        $env:TMPDIR = $fixture.DirectoryPath
+        if ($hasControl) {
+            $null = [IO.Directory]::CreateDirectory((Join-Path $fixture.DirectoryPath 'release#2'))
+            foreach ($name in 'plain', 'release##2', 'style#[fg=red] #{session_name}') {
+                $directory = Join-Path $fixture.DirectoryPath $name
+                $null = [IO.Directory]::CreateDirectory($directory)
+                Push-Location -LiteralPath $directory
+                try {
+                    $expectedDirectory = & /bin/pwd -P
+                    $job = & $demo -Command 'pwd -P' -TmuxBinaryPath $fixture.TmuxPath
+                    Assert-Command ($job.Status -ceq 'exit 0') "pwd -P reported $($job.Status)"
+                    Assert-Command ($job.Output -ceq $expectedDirectory) "pwd -P ran in '$($job.Output)', expected '$expectedDirectory'"
+                } finally { Pop-Location }
+            }
+            $failedJob = 'printf "first line\n\nlast line #{session_name} ##\n"; exit 7'
+            $report = & $demo -Command $failedJob -TmuxBinaryPath $fixture.TmuxPath
+            Assert-Command ($report.PaneId -cmatch '^%\d+$' -and $report.Status -ceq 'exit 7' -and
+                $report.Output -ceq "first line`n`nlast line #{session_name} ##") 'job demo lost the pane output or exit status'
+            $blockedJob = 'tmux -S "${TMUX%%,*}" split-window -d -t "$TMUX_PANE" true && exec /bin/cat'
+            $timedOut = $false
+            try { $null = & $demo -Command $blockedJob -Timeout 0.5 -TmuxBinaryPath $fixture.TmuxPath }
+            catch [TimeoutException] { $timedOut = $true }
+            Assert-Command $timedOut 'job demo accepted the exit of a different pane as job completion'
+        } else {
+            $refused = $false
+            try { $null = & $demo -TmuxBinaryPath $fixture.TmuxPath }
+            catch [LibTmux.TmuxUnsupportedOnReleaseException] { $refused = $true }
+            Assert-Command $refused 'job demo did not report the control-mode version requirement'
+        }
+        Assert-Command (@(Get-ChildItem -LiteralPath $fixture.DirectoryPath -Directory -Filter 'libtmux-powershell-job-*').Count -eq 0) 'job demo left its socket directory'
+    } finally { $env:TMPDIR = $previousTemp }
+
+    if (-not $hasControl) {
         Write-FeatureSkip 'commands control replies' Control
         return
     }
