@@ -25,8 +25,9 @@ function New-ClaimingWrapper([string] $Directory, [string] $Real, [string] $Clai
     $stop = if ($StopSelectLayout) {
         'for arg; do case "$arg" in select-layout|selectl) exit 0;; esac; done'
     } else { ':' }
-    @"
-#!/bin/sh
+    # On a matching release the daemon must answer its own version probe.
+    $rewrite = if ($Claim -cne $RealVersion) {
+        @"
 for arg; do
     shift
     case "`$arg" in
@@ -35,6 +36,11 @@ for arg; do
     esac
     set -- "`$@" "`$arg"
 done
+"@
+    }
+    @"
+#!/bin/sh
+$rewrite
 $record
 $stop
 exec $quoted "`$@"
@@ -317,6 +323,10 @@ Invoke-WithOwnedTmux {
                         -ErrorAction SilentlyContinue -ErrorVariable errors
                 }
                 $sent = @(if (Test-Path -LiteralPath $argvLog) { Get-Content -LiteralPath $argvLog })
+                if ($case.Claim -ceq $realRaw) {
+                    Assert-True (@($sent -clike 'libtmux-version-*#{version},#{pid}*').Count -gt 0) `
+                        "the recording wrapper replaced the live tmux $realRaw version probe"
+                }
                 Assert-True ($sent -cnotcontains 'select-layout' -and $sent -cnotcontains 'selectl') `
                     "$name through $route reached the wrapper for $($case.Id) on claimed tmux $($case.Claim)"
                 Assert-True ((Test-Unsupported $errors $case.Id $case.Claim $case.Safe '*' 'NotDispatched') -and

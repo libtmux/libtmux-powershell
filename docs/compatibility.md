@@ -91,8 +91,9 @@ These inputs are caller errors on every release and are not release refusals:
 - A layout string that is malformed or unknown raises
   `LibTmux.TmuxWindowException` from `Set-TmuxLayout`.
 
-`capabilities.json` names the error of each entry and each workaround, and its
-`apis` list only the cmdlets that raise that error.
+In `capabilities.json`, each entry names its error and workaround. Its `apis`
+list identifies the cmdlets that expose the refusal, including the inner
+exception from workspace planning.
 
 ### Evidence
 
