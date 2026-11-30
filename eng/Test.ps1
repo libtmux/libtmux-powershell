@@ -369,6 +369,8 @@ try {
         Start-Sleep -Milliseconds 100
         $leaks = @(Get-TestSandboxLeak $sandbox)
     }
+    # A server can stop between the scan and the probe that ended the wait.
+    if ($leaks.Count) { $leaks = @(Get-TestSandboxLeak $sandbox) }
     if ($leaks.Count) { throw "A default socket or a server was left in the test sandbox: $($leaks -join ', ')." }
     $passed = $true
 } finally {

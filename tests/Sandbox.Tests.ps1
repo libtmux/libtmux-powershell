@@ -173,6 +173,20 @@ $afterText = $runnerText.Replace("    `$passed = `$true`n}", "    `$passed = `$t
     "    `$serverPid = & `$env:LIBTMUX_CANARY_TMUX -S `$custom display-message -p '#{pid}'`n" +
     "    Set-Content -LiteralPath `$env:LIBTMUX_CANARY_REPORT -Value `$serverPid, `$env:TMUX_TMPDIR`n}")
 Assert-Canary ($afterText -cne $runnerText) 'eng/Test.ps1 no longer ends where this check plants a late server.'
+# Stop the fixture's server between the first scan and the runner's liveness check.
+$settleLine = '    $settle = [Diagnostics.Stopwatch]::StartNew()'
+$settlingText = $runnerText.Replace($settleLine, @'
+    if (($leaks -join ', ') -cne 'custom.sock') { throw 'The first scan did not find the fixture server.' }
+    $custom = Join-Path $sandbox 'custom.sock'
+    & $env:LIBTMUX_CANARY_TMUX -S $custom kill-server
+    if ($LASTEXITCODE) { throw 'The fixture server could not be stopped.' }
+    $shutdown = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-TestSandboxServer $custom) -and $shutdown.ElapsedMilliseconds -lt 1000) {
+        Start-Sleep -Milliseconds 10
+    }
+    if (Test-TestSandboxServer $custom) { throw 'The fixture server still accepts connections after shutdown.' }
+'@ + "`n" + $settleLine)
+Assert-Canary ($settlingText -cne $runnerText) 'eng/Test.ps1 no longer checks liveness where this test stops its server.'
 $stub = @'
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/support/Sandbox.ps1"
@@ -188,10 +202,6 @@ switch ($env:LIBTMUX_CANARY_PLANT) {
         if ($LASTEXITCODE) { throw 'The stub could not start its server.' }
         $serverPid = & $env:LIBTMUX_CANARY_TMUX -S $custom display-message -p '#{pid}'
         Set-Content -LiteralPath $env:LIBTMUX_CANARY_REPORT -Value $serverPid, $env:TMUX_TMPDIR
-    }
-    'settling' {
-        & $env:LIBTMUX_CANARY_TMUX -S $custom -f /dev/null new-session -d 'exec /bin/sleep 2'
-        if ($LASTEXITCODE) { throw 'The stub could not start its server.' }
     }
     'stale' {
         $null = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix, [Net.Sockets.SocketType]::Stream,
@@ -246,6 +256,7 @@ $reportSlow = Join-Path $scratch 'slow.report'
 $reportDrop = Join-Path $scratch 'drop.report'
 $reportAfter = Join-Path $scratch 'after.report'
 $reportMoved = Join-Path $scratch 'moved.report'
+$reportSettling = Join-Path $scratch 'settling.report'
 
 # A directory others can enter, to be refused as a sandbox to join; and a parent with the
 # setgid bit as TMPDIR, whose children inherit that bit. TMPDIR has to be short enough for
@@ -281,7 +292,8 @@ try {
     $runs.Default = Start-StandInRunner 'default' (Join-Path $scratch 'runner.record') -Plant 'default'
     $runs.Slow = Start-StandInRunner 'slow' (Join-Path $scratch 'slow.record') -Plant 'server' -Bin $binSlow -Report $reportSlow
     $runs.Drop = Start-StandInRunner 'drop' (Join-Path $scratch 'drop.record') -Plant 'server' -Bin $binDrop -Report $reportDrop
-    $runs.Settling = Start-StandInRunner 'settling' (Join-Path $scratch 'settling.record') -Plant 'settling'
+    $runs.Settling = Start-StandInRunner 'settling' (Join-Path $scratch 'settling.record') -Plant 'server' `
+        -Bin (Split-Path $tmux) -Report $reportSettling -Text $settlingText
     $runs.Moved = Start-StandInRunner 'moved' (Join-Path $scratch 'moved.record') -Plant 'server' -Bin $binSlow -Report $reportMoved -Text $movedText
     $runs.After = Start-StandInRunner 'after' (Join-Path $scratch 'after.record') -Bin $binSlow -Report $reportAfter -Text $afterText
     # A socket file that nothing listens on is what a server leaves when it is killed
@@ -630,10 +642,10 @@ try {
     Assert-Canary (Wait-ProcessGone ([int] $served[0])) 'the runner left a server running on a socket of its own.'
     Assert-Canary (-not (Test-Path -LiteralPath $served[1])) 'the runner left its sandbox directory behind after stopping its server.'
 
-    # A server that has been told to stop, or has nothing left to do, may still hold its socket
-    # when the scan runs; the run waits for it and passes.
     $settling = $results.Settling
     Assert-Canary ($settling.ExitCode -eq 0) "the runner failed a server that was on its way out: $($settling.Text.Trim())"
+    Assert-Canary ((Get-Content -LiteralPath (Join-Path $runs.Settling.Root 'build/test-Fixture.json') -Raw | ConvertFrom-Json).status -ceq 'PASS') `
+        'the runner recorded a failure after the server stopped.'
 
     $moved = $results.Moved
     $served = @(Get-Content -LiteralPath $reportMoved)
@@ -672,6 +684,7 @@ try {
     Clear-ServedSandbox $reportDrop
     Clear-ServedSandbox $reportAfter
     Clear-ServedSandbox $reportMoved
+    Clear-ServedSandbox $reportSettling
     foreach ($leftover in @($loose, $setgidParent, $readOnly, $exact)) {
         if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
     }
