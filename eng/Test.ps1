@@ -187,6 +187,8 @@ try {
                 # MixedCore changes shared files; finish before starting their readers.
                 Invoke-TestScript 'tests/MixedCore.Tests.ps1' @('-ModuleRoot', $installed) $installed
                 Invoke-TestScript 'tests/RecordingTmux.Tests.ps1'
+                # Sandbox starts several child processes of its own.
+                Invoke-TestScript 'tests/Sandbox.Tests.ps1' @('-ModuleRoot', $installed) $installed
                 $workerLimit = 3
                 $parallelTests = $true
                 Invoke-TestScript 'tests/ResourceInstall.Tests.ps1' @('-PackageRoot', $PackageRoot,
@@ -207,7 +209,7 @@ try {
                 }
             }
             $parallelTests = $runProduct
-            if ($Suite -eq 'Sandbox' -or $runProduct) {
+            if ($Suite -eq 'Sandbox') {
                 Invoke-TestScript 'tests/Sandbox.Tests.ps1' @('-ModuleRoot', $installed) $installed
             }
             if ($Suite -eq 'Socket' -or $runProduct) {
