@@ -413,41 +413,51 @@ esac
     # checked daemon. Control clients crash older servers, so this runs only where they are routine.
     if ($binaryVersion -ge [LibTmux.TmuxVersion]::Parse('3.7')) {
         # Control version check is hook-free too: neither list-commands nor display-message hooks fire.
-        $controlLog = Join-Path $fixture.DirectoryPath 'control-hooks.log'
+        $controlHooksOption = '@libtmux-control-hooks'
         $hooks = @{ 'after-list-commands' = 'list'; 'after-display-message' = 'display'; 'command-error' = 'error' }
         $armed = @()
         foreach ($hook in $hooks.GetEnumerator()) {
-            $set = Invoke-OwnedTmux $fixture -AllowFailure -Arguments @('set-hook', '-g', $hook.Key, "run-shell 'echo $($hook.Value) >> $controlLog'")
+            $set = Invoke-OwnedTmux $fixture -AllowFailure -Arguments @('set-hook', '-g', $hook.Key,
+                "set-option -ga $controlHooksOption ' $($hook.Value)'")
             if ($set.ExitCode -eq 0) { $armed += $hook.Key } else { Write-Host "VersionCheck: SKIPPED $($hook.Key) hook (not available on this tmux)" }
         }
-        function Wait-ControlLog([int] $Minimum) {
-            $deadline = [DateTime]::UtcNow.AddSeconds(3)
-            while ([DateTime]::UtcNow -lt $deadline -and
-                (-not (Test-Path -LiteralPath $controlLog) -or @(Get-Content -LiteralPath $controlLog).Count -lt $Minimum)) { Start-Sleep -Milliseconds 50 }
-            Start-Sleep -Milliseconds 400
-            if (Test-Path -LiteralPath $controlLog) { @(Get-Content -LiteralPath $controlLog).Count } else { 0 }
+        function Get-ControlHookEvents {
+            $value = Invoke-OwnedTmux $fixture -Arguments @('show-options', '-gv', $controlHooksOption)
+            $value.StdOut.Trim().Split(' ', [StringSplitOptions]::RemoveEmptyEntries)
         }
-        # The package's own attach and command fire some of these hooks; the baseline measures exactly that.
+        # tmux inserts an after-hook before the next command on the same queue.
+        $acknowledge = New-TmuxCommand -Name 'set-option' -Arguments @('-ga', $controlHooksOption, ' ack')
+        $null = Invoke-OwnedTmux $fixture -Arguments @('set-option', '-g', $controlHooksOption, 'start')
         $bare = $server.EnterControlModeAsync('fixture').GetAwaiter().GetResult()
-        try { $null = $bare.SendAsync((New-TmuxCommand -Name 'list-sessions')).GetAwaiter().GetResult() }
-        finally { $null = $bare.DisposeAsync().AsTask().GetAwaiter().GetResult() }
-        $baseline = Wait-ControlLog 0
-        Remove-Item -LiteralPath $controlLog -ErrorAction Ignore
+        try {
+            $null = $bare.SendAsync((New-TmuxCommand -Name 'list-sessions')).GetAwaiter().GetResult()
+            $null = $bare.SendAsync($acknowledge).GetAwaiter().GetResult()
+        } finally { $null = $bare.DisposeAsync().AsTask().GetAwaiter().GetResult() }
+        $packageHooks = @(Get-ControlHookEvents)
+        Assert-True ($packageHooks.Count -ge 2 -and
+            $packageHooks[0] -ceq 'start' -and $packageHooks[-1] -ceq 'ack') 'the package control queue did not acknowledge the hook check'
+        $baseline = $packageHooks.Count - 2
+
+        $null = Invoke-OwnedTmux $fixture -Arguments @('set-option', '-g', $controlHooksOption, 'start')
         $viaCmdlets = $server | Connect-TmuxControl -Target fixture
         try {
             $null = $viaCmdlets | Invoke-TmuxControlCommand -Command (New-TmuxCommand -Name 'list-sessions')
+            $null = $viaCmdlets | Invoke-TmuxControlCommand -Command $acknowledge
         } finally { $null = $viaCmdlets.DisposeAsync().AsTask().GetAwaiter().GetResult() }
-        $cmdletPath = Wait-ControlLog 0
+        $cmdletHooks = @(Get-ControlHookEvents)
+        Assert-True ($cmdletHooks.Count -ge 2 -and
+            $cmdletHooks[0] -ceq 'start' -and $cmdletHooks[-1] -ceq 'ack') 'the cmdlet control queue did not acknowledge the hook check'
+        $cmdletPath = $cmdletHooks.Count - 2
         Assert-True ($cmdletPath -le $baseline) "control version check fired hooks: package attach $baseline, cmdlet path $cmdletPath"
-        Remove-Item -LiteralPath $controlLog -ErrorAction Ignore
+
         # The armed hooks do fire for ordinary commands.
+        $null = Invoke-OwnedTmux $fixture -Arguments @('set-option', '-g', $controlHooksOption, 'start')
         $null = Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', 'control')
         $null = Invoke-OwnedTmux $fixture -Arguments @('list-commands') -AllowFailure
         if ($armed -contains 'command-error') { $null = Invoke-OwnedTmux $fixture -Arguments @('select-pane', '-t', '%999999') -AllowFailure }
-        $want = 1 + $(if ($armed -contains 'command-error') { 1 } else { 0 })
-        $fired = Wait-ControlLog $want
-        $seen = @(Get-Content -LiteralPath $controlLog)
+        $seen = @(Get-ControlHookEvents)
         Assert-True ($seen -ccontains 'display' -and (($armed -cnotcontains 'command-error') -or $seen -ccontains 'error')) "the armed control hooks do not fire for ordinary commands (saw $($seen -join ','))"
+        $null = Invoke-OwnedTmux $fixture -Arguments @('set-option', '-gu', $controlHooksOption)
         foreach ($hook in $hooks.GetEnumerator()) { if ($armed -contains $hook.Key) { $null = Invoke-OwnedTmux $fixture -Arguments @('set-hook', '-gu', $hook.Key) -AllowFailure } }
     } else {
         Write-Host 'VersionCheck: SKIPPED control connection (control clients need tmux 3.7)'
