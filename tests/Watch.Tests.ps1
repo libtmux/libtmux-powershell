@@ -281,6 +281,8 @@ Invoke-WithOwnedTmux {
         $output = @($pipeline.EndInvoke($invocation))
         Assert-Watch ($pipeline.Streams.Error.Count -eq 0 -and $output.Count -gt 0 -and
             $output[-1] -is [LibTmux.TmuxExitEvent]) 'native server exit was hidden or converted into a success sentinel'
+        # The control client can receive the exit event before tmux exits.
+        Assert-Watch ($fixture.ServerProcess.WaitForExit(1000)) 'the killed tmux daemon did not exit'
     } finally { $pipeline.Dispose(); $runspace.Dispose(); $ready.Dispose() }
 }
 'PASS watch: real daemon exit is the final native event'
