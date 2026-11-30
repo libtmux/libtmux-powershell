@@ -69,17 +69,18 @@ When changing a dependency, update its exact reference and run with
 ## Review package builds
 
 Use this workflow to test shared .NET source changes before publication.
-It needs Git, Python 3.9 or newer and the .NET SDKs required by
-[BootstrapReview.ps1](../eng/BootstrapReview.ps1), in addition to the normal
-setup. From a clean committed checkout, choose a new sibling output directory:
+In addition to the normal setup, it needs Git, Python 3.9 or newer and .NET
+SDK 10.0.404. Install both SDKs where the same `dotnet` can find them.
+From a clean committed checkout, choose a new sibling output directory:
 
 ```console
 $ pwsh -NoLogo -NoProfile -File eng/BootstrapReview.ps1 \
     -OutputDirectory "$PWD/../libtmux-powershell-review"
 ```
 
-The bootstrap builds the .NET revision pinned in
-[BootstrapReview.ps1](../eng/BootstrapReview.ps1) under a unique package version.
+The bootstrap builds the .NET 0.1.2 source revision pinned in
+[BootstrapReview.ps1](../eng/BootstrapReview.ps1) under a unique prerelease
+package version.
 It writes inspected .NET archives to `feed/`, PowerShell archives to
 `module-packages/`; `bootstrap.json` records package hashes and the status and
 paths of the `Package` and `Install` check receipts. Use its printed paths for
@@ -113,12 +114,12 @@ its full Git revision, `REVIEW_VERSION` to the new identifier, and
 `CORE_PACKAGES` to a new output directory. Use absolute directory paths.
 The checkout uses its own SDK pin; avoid running this recipe while another
 task builds in that checkout. Its
-[review package recipe](https://github.com/libtmux/libtmux-dotnet/blob/v0.1.1/eng/package_review.py)
+[review package recipe](https://github.com/libtmux/libtmux-dotnet/blob/v0.1.2/scripts/package-review/package_review.py)
 packs the shared packages, runs their native inspector and writes archive
 hashes to `provenance.json`:
 
 ```console
-$ python "$CORE_SOURCE/eng/package_review.py" \
+$ python "$CORE_SOURCE/scripts/package-review/package_review.py" \
     --version "$REVIEW_VERSION" \
     --revision "$CORE_REVISION" \
     --output "$CORE_PACKAGES"

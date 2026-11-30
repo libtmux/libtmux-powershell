@@ -8,8 +8,9 @@ recipe, which stays Python and belongs to libtmux for .NET.
 
 `ReviewDependencies.ps1` has three commands:
 
-- `version -RunId N -Attempt N` prints a review version: the shared pin in
-  `Directory.Packages.props`, which must be a prerelease, plus `.ci.N.N`.
+- `version -RunId N -Attempt N` adds a review suffix to the shared pin in
+  `Directory.Packages.props`. A stable pin uses `-ci.N.N` and a prerelease
+  pin uses `.ci.N.N`.
 - `prepare -Version V -Baseline DIR` saves both committed
   `packages.lock.json` files under `DIR` and rewrites the three shared
   `PackageVersion` pins to `[V]`.

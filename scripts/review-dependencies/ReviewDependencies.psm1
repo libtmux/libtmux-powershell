@@ -35,15 +35,23 @@ function Get-BasePin($Pins) {
     $pin.Substring(1, $pin.Length - 2)
 }
 
+function Get-PinFromReviewVersion([string] $Version) {
+    $match = [regex]::Match($Version,
+        '^(?<base>[0-9]+\.[0-9]+\.[0-9]+)(?:-ci|(?<prerelease>-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)\.ci)\.[1-9][0-9]*\.[1-9][0-9]*\z')
+    if ($match.Success) { $match.Groups['base'].Value + $match.Groups['prerelease'].Value }
+}
+
 function Get-ReviewVersion {
     [CmdletBinding()]
     param([Parameter(Mandatory)] [string] $Root, [Parameter(Mandatory)] [long] $RunId, [Parameter(Mandatory)] [long] $Attempt)
     if ($RunId -lt 1 -or $Attempt -lt 1) { Stop-Review 'run ID and attempt must be positive' }
     $base = Get-BasePin (Read-SharedPins $Root).Pins
-    if ($base -cnotmatch '^\d+\.\d+\.\d+-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*\z') {
-        Stop-Review 'base shared dependency pin must be a prerelease'
+    $separator = if ($base.Contains('-')) { '.' } else { '-' }
+    $version = "${base}${separator}ci.$RunId.$Attempt"
+    if ((Get-PinFromReviewVersion $version) -cne $base) {
+        Stop-Review 'base shared dependency pin must be a three-part version with an optional prerelease label'
     }
-    "$base.ci.$RunId.$Attempt"
+    $version
 }
 
 # Rewrites the three shared pins to the review version and keeps the committed
@@ -53,7 +61,7 @@ function Initialize-ReviewPins {
     param([Parameter(Mandatory)] [string] $Root, [Parameter(Mandatory)] [string] $Version, [Parameter(Mandatory)] [string] $Baseline)
     $read = Read-SharedPins $Root
     $base = Get-BasePin $read.Pins
-    if ($Version -cnotmatch ('^' + [regex]::Escape($base) + '\.ci\.[1-9]\d*\.[1-9]\d*\z')) {
+    if ((Get-PinFromReviewVersion $Version) -cne $base) {
         Stop-Review 'CI review version must extend the exact shared pin'
     }
     if (Test-Path -LiteralPath $Baseline) { Stop-Review 'CI lock baseline already exists' }
@@ -117,9 +125,8 @@ function Test-ReviewLocks {
     if ($pins[$script:Shared[0]].GetAttribute('Version') -cne "[$Version]") {
         Stop-Review 'CI dependency pins differ from the built review version'
     }
-    $match = [regex]::Match($Version, '^(.+)\.ci\.[1-9]\d*\.[1-9]\d*\z')
-    if (!$match.Success) { Stop-Review 'invalid CI review version' }
-    $base = $match.Groups[1].Value
+    $base = Get-PinFromReviewVersion $Version
+    if (!$base) { Stop-Review 'invalid CI review version' }
     foreach ($relative in $script:Locks) {
         $old = Read-Lock (Join-Path $Baseline $relative)
         $new = Read-Lock (Join-Path $Root $relative)

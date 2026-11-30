@@ -8,7 +8,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # Keep review builds from reusing MSBuild workers across checkouts.
 $env:MSBUILDDISABLENODEREUSE = '1'
-$coreRevision = '8d47af7d89638ad267528ac56897cec67df597f7'
+$coreRevision = '43a15f53c12fcde92760f196a5c3c96829a60954'
+$coreSdk = '10.0.404'
+$portSdk = '8.0.425'
 $coreRemote = 'https://github.com/libtmux/libtmux-dotnet.git'
 $portRemote = 'https://github.com/libtmux/libtmux-powershell.git'
 $root = (Resolve-Path -LiteralPath (Split-Path $PSScriptRoot)).Path
@@ -95,7 +97,7 @@ if ($CoreSource) {
 
 $sdks = @(& $dotnet --list-sdks)
 if ($LASTEXITCODE) { throw 'Cannot list installed .NET SDKs.' }
-foreach ($version in @('8.0.425', '10.0.302')) {
+foreach ($version in @($portSdk, $coreSdk)) {
     if (!@($sdks | Where-Object { $_ -match ('^' + [regex]::Escape($version) + '\s+\[') }).Count) {
         throw "The .NET SDK $version is required. Install the pinned SDKs with mise before bootstrap."
     }
@@ -124,7 +126,7 @@ try {
     Invoke-Native $git @('-C', $core, 'remote', 'set-url', 'origin', $coreRemote) 'Set .NET core source URL'
     if ((Get-GitRevision $core) -cne $coreRevision) { throw 'Cloned .NET core revision differs from the reviewed source.' }
 
-    foreach ($selection in @(@($core, '10.0.302'), @($port, '8.0.425'))) {
+    foreach ($selection in @(@($core, $coreSdk), @($port, $portSdk))) {
         Push-Location $selection[0]
         try {
             $selected = (& $dotnet --version).Trim()
@@ -143,7 +145,7 @@ try {
     }
     $version = $version.Trim()
 
-    Invoke-Native $python @((Join-Path $core 'eng/package_review.py'), '--version', $version,
+    Invoke-Native $python @((Join-Path $core 'scripts/package-review/package_review.py'), '--version', $version,
         '--revision', $coreRevision, '--output', $feed) 'Build and inspect .NET review packages'
     $provenance = Get-Content -LiteralPath (Join-Path $feed 'provenance.json') -Raw | ConvertFrom-Json
     if ($provenance.version -cne $version -or $provenance.revision -cne $coreRevision -or

@@ -23,19 +23,19 @@ function Assert-Refused([string] $Pattern, [scriptblock] $Action) {
     throw "Not refused: $Pattern"
 }
 
-function New-Checkout {
+function New-Checkout([string] $Pin = $base) {
     $root = Join-Path ([IO.Path]::GetTempPath()) ('libtmux-review-test-' + [Guid]::NewGuid().ToString('N'))
     foreach ($project in $projects) { $null = New-Item -ItemType Directory -Path (Join-Path $root "src/$project") -Force }
     Set-Content -LiteralPath (Join-Path $root 'Directory.Packages.props') -Value ('<Project><ItemGroup>' +
-        "<PackageVersion Include=`"LibTmux`" Version=`"[$base]`" />" +
-        "<PackageVersion Include=`"LibTmux.Query.Json`" Version=`"[$base]`" />" +
-        "<PackageVersion Include=`"LibTmux.Workspace`" Version=`"[$base]`" />" +
+        "<PackageVersion Include=`"LibTmux`" Version=`"[$Pin]`" />" +
+        "<PackageVersion Include=`"LibTmux.Query.Json`" Version=`"[$Pin]`" />" +
+        "<PackageVersion Include=`"LibTmux.Workspace`" Version=`"[$Pin]`" />" +
         '</ItemGroup></Project>')
     $lock = @{
         version      = 1
         dependencies = @{ 'net8.0' = @{
-                LibTmux              = @{ resolved = $base; contentHash = 'original-core' }
-                'LibTmux.Query.Json' = @{ resolved = $base; contentHash = 'original-query'; dependencies = @{ LibTmux = $base } }
+                LibTmux              = @{ resolved = $Pin; contentHash = 'original-core' }
+                'LibTmux.Query.Json' = @{ resolved = $Pin; contentHash = 'original-query'; dependencies = @{ LibTmux = $Pin } }
                 ThirdParty           = @{ resolved = '1.0.0'; contentHash = 'original-third-party' }
             }
         }
@@ -58,39 +58,46 @@ function Update-Lock([string] $Root, [scriptblock] $Change) {
 }
 
 # What a restore against the review packages writes: the review version and new hashes.
-function Set-ReviewLocks([string] $Root) {
+function Set-ReviewLocks([string] $Root, [string] $Version) {
     Update-Lock $Root {
         param($lock)
         $packages = $lock.dependencies['net8.0']
-        $packages.LibTmux.resolved = $ci
+        $packages.LibTmux.resolved = $Version
         $packages.LibTmux.contentHash = 'new-core'
-        $packages['LibTmux.Query.Json'].resolved = $ci
+        $packages['LibTmux.Query.Json'].resolved = $Version
         $packages['LibTmux.Query.Json'].contentHash = 'new-query'
-        $packages['LibTmux.Query.Json'].dependencies.LibTmux = $ci
+        $packages['LibTmux.Query.Json'].dependencies.LibTmux = $Version
     }
 }
 
 $cleanup = [Collections.Generic.List[string]]::new()
 try {
     # The version extends the pin and a prepared checkout accepts only review hashes.
-    $root = New-Checkout
-    $cleanup.Add($root)
-    $baseline = Join-Path $root 'baseline'
-    Assert-That ((Get-ReviewVersion -Root $root -RunId 123 -Attempt 1) -ceq $ci) 'The review version does not extend the pin.'
-    Initialize-ReviewPins -Root $root -Version $ci -Baseline $baseline
-    $props = Get-Content -LiteralPath (Join-Path $root 'Directory.Packages.props') -Raw
-    Assert-That (([regex]::Matches($props, [regex]::Escape("Version=`"[$ci]`""))).Count -eq 3) `
-        'Prepare did not rewrite the three shared pins.'
-    foreach ($project in $projects) {
-        Assert-That (Test-Path -LiteralPath (Join-Path $baseline "src/$project/packages.lock.json")) `
-            "Prepare did not save the $project lock."
+    $cases = @(
+        @{ Pin = $base; Review = $ci },
+        @{ Pin = '0.1.2'; Review = '0.1.2-ci.123.1' }
+    )
+    foreach ($case in $cases) {
+        $root = New-Checkout $case.Pin
+        $cleanup.Add($root)
+        $baseline = Join-Path $root 'baseline'
+        $reviewVersion = Get-ReviewVersion -Root $root -RunId 123 -Attempt 1
+        Assert-That ($reviewVersion -ceq $case.Review) "Expected $($case.Review) for $($case.Pin)."
+        Initialize-ReviewPins -Root $root -Version $reviewVersion -Baseline $baseline
+        $props = Get-Content -LiteralPath (Join-Path $root 'Directory.Packages.props') -Raw
+        Assert-That (([regex]::Matches($props, [regex]::Escape("Version=`"[$reviewVersion]`""))).Count -eq 3) `
+            'Prepare did not rewrite the three shared pins.'
+        foreach ($project in $projects) {
+            Assert-That (Test-Path -LiteralPath (Join-Path $baseline "src/$project/packages.lock.json")) `
+                "Prepare did not save the $project lock."
+        }
+        Set-ReviewLocks $root $reviewVersion
+        Test-ReviewLocks -Root $root -Version $reviewVersion -Baseline $baseline
     }
-    Set-ReviewLocks $root
-    Test-ReviewLocks -Root $root -Version $ci -Baseline $baseline
 
     # Transitive package drift is refused.
     Update-Lock $root { param($lock) $lock.dependencies['net8.0'].ThirdParty.contentHash = 'changed' }
-    Assert-Refused 'unexpected dependency graph change' { Test-ReviewLocks -Root $root -Version $ci -Baseline $baseline }
+    Assert-Refused 'unexpected dependency graph change' { Test-ReviewLocks -Root $root -Version $reviewVersion -Baseline $baseline }
 
     # Locks that do not resolve the review version are refused.
     $root = New-Checkout
@@ -114,6 +121,11 @@ try {
     $null = New-Item -ItemType Directory -Path (Join-Path $root 'baseline')
     Assert-Refused 'baseline already exists' { Initialize-ReviewPins -Root $root -Version $ci -Baseline (Join-Path $root 'baseline') }
     Assert-Refused 'must be positive' { Get-ReviewVersion -Root $root -RunId 0 -Attempt 1 }
+    $root = New-Checkout '0.1.2'
+    $cleanup.Add($root)
+    Assert-Refused 'must extend the exact shared pin' {
+        Initialize-ReviewPins -Root $root -Version '0.1.2.ci.123.1' -Baseline (Join-Path $root 'baseline')
+    }
 } finally {
     foreach ($path in $cleanup) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
 }
