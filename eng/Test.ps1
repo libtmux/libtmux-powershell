@@ -95,7 +95,10 @@ function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [strin
     $start.ArgumentList.Add('-File')
     $start.ArgumentList.Add((Join-Path $root $Script))
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
-    if ($ModuleRoot) { $start.Environment['PSModulePath'] = $ModuleRoot }
+    if ($ModuleRoot) {
+        # pwsh prepends missing default paths on startup. Keep the tested packages first.
+        $start.Environment['PSModulePath'] = $ModuleRoot + [IO.Path]::PathSeparator + $env:PSModulePath
+    }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $process = $null
     $timedOut = $false

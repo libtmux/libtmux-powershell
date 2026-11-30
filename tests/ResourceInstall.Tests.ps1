@@ -68,7 +68,10 @@ function Invoke-ResourceChild([string] $Script, [string[]] $Arguments, [string] 
     foreach ($argument in @('-NoLogo', '-NoProfile', '-File', $Script) + $Arguments) {
         $start.ArgumentList.Add($argument)
     }
-    if ($ModuleRoot) { $start.Environment['PSModulePath'] = $ModuleRoot }
+    if ($ModuleRoot) {
+        # pwsh prepends missing default paths on startup. Keep the tested packages first.
+        $start.Environment['PSModulePath'] = $ModuleRoot + [IO.Path]::PathSeparator + $env:PSModulePath
+    }
     $null = $start.Environment.Remove('TMUX')
     $null = $start.Environment.Remove('TMUX_PANE')
     $process = [Diagnostics.Process]::new()

@@ -46,11 +46,15 @@ function Invoke-QuickStart([string] $InstalledModules) {
     $start.WorkingDirectory = $root
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    $start.Environment['PSModulePath'] = $fakeRoot + [IO.Path]::PathSeparator + $InstalledModules
+    $start.Environment['PSModulePath'] = @($fakeRoot, $InstalledModules, $env:PSModulePath) -join [IO.Path]::PathSeparator
     $start.Environment['LIBTMUX_README_MODULE_ROOT'] = $InstalledModules
     $null = $start.Environment.Remove('TMUX')
     $null = $start.Environment.Remove('TMUX_PANE')
     $command = @'
+$firstRoot = ($env:PSModulePath -split [IO.Path]::PathSeparator)[0]
+if (!(Test-Path -LiteralPath (Join-Path $firstRoot 'LibTmux/99.0.0/LibTmux.psd1'))) {
+    throw 'The quick-start test must put its shadow module first for name resolution.'
+}
 Import-Module "$env:LIBTMUX_README_MODULE_ROOT/LibTmux/0.1.0/LibTmux.psd1" -ErrorAction Stop
 $session = & ./examples/QuickStart.ps1
 if ($session -isnot [LibTmux.Session]) { throw 'QuickStart did not return a native Session.' }
