@@ -22,7 +22,10 @@ for the implementation:
 | Output types | LibTmux's own types, such as `LibTmux.Session` |
 | Default views | `LibTmux.Format.ps1xml` |
 
-The target baseline is PowerShell 7.4 with .NET 8 on Linux. The
+Build and package on PowerShell 7.4.20. Both projects target .NET 8 and
+compile against `System.Management.Automation` 7.4.0, the minimum caller
+version in both manifests. PowerShell supplies that assembly at runtime.
+Linux CI exercises the legacy 7.4 and maintained 7.6 LTS lanes. The
 [macOS trial](workflows/macos-trial.yml) is advisory and does not establish
 support. Keep module, folder, and manifest casing consistent. Export cmdlets
 explicitly and do not export aliases that could shadow the `tmux` executable.
@@ -179,6 +182,11 @@ The `Install` and `All` suites select PSResourceGet 1.1.1 on the baseline
 runtime and 1.2.1 on PowerShell 7.6 or later. Both are exact pins; the runner
 does not download a missing version. Use `-PSResourceGetVersion` to select
 either pin explicitly when verifying a different installed tool combination.
+
+Use `-Suite InstallByName` with the same package directory to run
+`Install-PSResource` and `Import-Module` for both module names in a disposable
+user profile. Linux CI runs this check with the package manager bundled in
+PowerShell 7.4.0 as well as on the full product lanes.
 
 Execute the owned real-tmux fixture's lifecycle checks:
 

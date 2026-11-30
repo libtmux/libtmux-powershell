@@ -117,7 +117,8 @@ builds sessions from YAML or JSON.
 
 - **Pre-1.0.** Any release may change or remove exported identifiers; the
   changelog marks breaks. Pin an exact version.
-- **PowerShell.** 7.4 or newer. Windows PowerShell 5.1 cannot load the module.
+- **PowerShell.** 7.6 LTS is the maintained lane. The module also runs
+  on 7.4, the legacy lane.
 - **tmux.** 3.3a or newer. Some cmdlets need more:
   [optional features][guide-compatibility].
 - **Systems.** Linux and WSL, with PowerShell and tmux in the same Linux

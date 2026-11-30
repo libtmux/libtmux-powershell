@@ -6,9 +6,9 @@ Install an official PowerShell release from the CI table.
 Downloads powershell-<version>-<platform>.tar.gz from the PowerShell releases,
 refuses it unless its SHA-256 is the one scripts/plan-matrix/matrix.json lists,
 extracts it into the destination, and checks the installed pwsh reports the
-version. The platform is linux-x64 unless -Platform names a macOS asset, whose
-digest the caller gives with -Sha256 because the table lists only Linux. Run it
-with the pwsh the runner already has.
+version. The platform defaults to linux-x64. Supply -Sha256 for a release or
+platform outside the matrix, including the minimum-version install check and
+the macOS trial. Run it with the pwsh the runner already has.
 
 .EXAMPLE
 pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version 7.4.20

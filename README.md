@@ -663,7 +663,8 @@ Reference: [every LibTmux.Workspace cmdlet][workspace-module],
 
 - **Pre-1.0.** Any release may change or remove exported identifiers; each
   module's changelog marks breaks. Pin an exact version.
-- **PowerShell.** 7.4 or newer. Windows PowerShell 5.1 cannot load the modules.
+- **PowerShell.** 7.6 LTS is the maintained lane. Both modules also run on
+  7.4, the legacy lane. Linux CI installs and imports them on 7.4.0.
 - **tmux.** 3.3a or newer. Some cmdlets need more: [optional
   features](docs/compatibility.md#optional-features).
 - **Systems.** Linux and WSL, with PowerShell and tmux in the same Linux

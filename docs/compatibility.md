@@ -1,7 +1,13 @@
 # Compatibility
 
-This source checkout targets PowerShell 7.4 and .NET 8. The Linux workflow
-tests the PowerShell and tmux versions below; other combinations are unverified.
+PowerShell 7.6 LTS is the maintained Linux lane. PowerShell 7.4 is a legacy
+consumer target. Microsoft ended servicing for [PowerShell 7.4][ps-lifecycle]
+and [.NET 8][dotnet-lifecycle] on November 10, 2026.
+
+Linux CI installs and imports both packages by name on PowerShell 7.4.0, the
+minimum in their manifests. It runs the installed product suite on 7.4.20 and
+7.6.10.
+
 [LibTmux](https://www.powershellgallery.com/packages/LibTmux) and
 [LibTmux.Workspace](https://www.powershellgallery.com/packages/LibTmux.Workspace)
 are on PowerShell Gallery and pin
@@ -15,6 +21,9 @@ source builds.
 | WSL2 | Run PowerShell and tmux inside the same Linux environment. The Windows host's PowerShell process is outside this contract. |
 | macOS | Intel and Apple Silicon have an advisory [eight-cell trial](../.github/workflows/macos-trial.yml). Suite failures appear in its job summaries and artifacts without failing the trial check; they do not establish support. |
 | Native Windows and psmux | Outside this port's scope. |
+
+[ps-lifecycle]: https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle
+[dotnet-lifecycle]: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 
 ## Minimum tmux version
 

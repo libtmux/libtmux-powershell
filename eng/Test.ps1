@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Package', 'Install', 'Sandbox', 'Socket', 'VersionCheck', 'Features', 'Capabilities', 'Read', 'Snapshot', 'Formatting', 'Completion', 'Capture', 'Create', 'Remove', 'Rename', 'Input', 'PaneRun', 'PaneTextWait', 'PaneTextContract', 'Wait', 'Options', 'Hooks', 'Environment', 'Layout', 'Placement', 'Clients', 'Attachment', 'Commands', 'Watch', 'Criteria', 'Selectors', 'SourceQuery', 'WorkspaceFiles', 'WorkspaceDiscovery', 'WorkspaceValidation', 'WorkspaceApply', 'WorkspaceCorpus', 'WorkspaceSerialization', 'Runtime', 'Help', 'Examples', 'Guides', 'Fixture', 'RecordingTmux', 'Product', 'Documentation', 'All')] [string] $Suite = 'All',
+    [ValidateSet('Package', 'Install', 'InstallByName', 'Sandbox', 'Socket', 'VersionCheck', 'Features', 'Capabilities', 'Read', 'Snapshot', 'Formatting', 'Completion', 'Capture', 'Create', 'Remove', 'Rename', 'Input', 'PaneRun', 'PaneTextWait', 'PaneTextContract', 'Wait', 'Options', 'Hooks', 'Environment', 'Layout', 'Placement', 'Clients', 'Attachment', 'Commands', 'Watch', 'Criteria', 'Selectors', 'SourceQuery', 'WorkspaceFiles', 'WorkspaceDiscovery', 'WorkspaceValidation', 'WorkspaceApply', 'WorkspaceCorpus', 'WorkspaceSerialization', 'Runtime', 'Help', 'Examples', 'Guides', 'Fixture', 'RecordingTmux', 'Product', 'Documentation', 'All')] [string] $Suite = 'All',
     [string] $PackageRoot,
     [ValidateSet('1.1.1', '1.2.1')]
     [string] $PSResourceGetVersion = $(if ($PSVersionTable.PSVersion -ge [version] '7.6') { '1.2.1' } else { '1.1.1' })
@@ -71,7 +71,7 @@ function Wait-TestScript {
     }
 }
 
-function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [string] $ModuleRoot) {
+function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [string] $ModuleRoot, [string] $InstallHome) {
     if ($parallelTests) {
         while ($activeTests.Count -ge $workerLimit) { Wait-TestScript }
         if ($workerFailures.Count) { return }
@@ -80,6 +80,13 @@ function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [strin
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $root
     Clear-TestSandboxSelector $start
+    if ($InstallHome) {
+        # PSResourceGet uses HOME to install and XDG paths to find repository settings.
+        $start.Environment['HOME'] = $InstallHome
+        foreach ($name in 'PSModulePath', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME') {
+            $null = $start.Environment.Remove($name)
+        }
+    }
     # Wrapper doubles that trace or inject tmux invocations must see every command. Reads on the library's
     # shared control client start no process, so those scripts use the process transport.
     if ($Script -in $processTransportScripts) { $start.Environment['LIBTMUX_CONTROL_TRANSPORT'] = '0' }
@@ -150,10 +157,18 @@ try {
         . "$root/tests/support/RecordingTmux.ps1"
         $null = Get-RecordingTmuxBuild
     }
-    if ($Suite -eq 'Install') {
+    if ($Suite -in @('Install', 'InstallByName')) {
         if (!$PackageRoot) { throw '-PackageRoot must name the artifact directory to test.' }
-        Invoke-TestScript 'tests/ResourceInstall.Tests.ps1' @('-PackageRoot', (Resolve-Path $PackageRoot).Path,
-            '-PSResourceGetVersion', $PSResourceGetVersion)
+        $PackageRoot = (Resolve-Path -LiteralPath $PackageRoot).Path
+        if ($Suite -eq 'InstallByName') {
+            $installHome = [IO.Directory]::CreateDirectory((Join-Path $sandbox ([Guid]::NewGuid().ToString('N'))))
+            try {
+                Invoke-TestScript 'tests/InstallByName.Tests.ps1' @('-PackageRoot', $PackageRoot) -InstallHome $installHome.FullName
+            } finally { $installHome.Delete($true) }
+        } else {
+            Invoke-TestScript 'tests/ResourceInstall.Tests.ps1' @('-PackageRoot', $PackageRoot,
+                '-PSResourceGetVersion', $PSResourceGetVersion)
+        }
     }
     if ($Suite -eq 'Fixture') { Invoke-TestScript 'tests/Fixture.Tests.ps1' }
     if ($Suite -eq 'RecordingTmux') { Invoke-TestScript 'tests/RecordingTmux.Tests.ps1' }

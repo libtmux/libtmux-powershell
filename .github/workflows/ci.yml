@@ -258,6 +258,18 @@ jobs:
             "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File eng/Package.ps1 \
             -DestinationPath "${RUNNER_TEMP}/port-package"
 
+      - name: Install official PowerShell 7.4.0 for the minimum-version check
+        run: >-
+          pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1
+          -Version 7.4.0
+          -Sha256 aa82c3e9241503b52db1827e3fd7fc099da74f828ba032e9b726e50c72b4bee5
+          -Destination "${RUNNER_TEMP}/powershell-minimum"
+
+      - name: Install and import both modules on PowerShell 7.4.0
+        run: >-
+          "${RUNNER_TEMP}/powershell-minimum/pwsh" -NoLogo -NoProfile
+          -File eng/Test.ps1 -Suite InstallByName -PackageRoot "${RUNNER_TEMP}/port-package"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: port-package
@@ -325,6 +337,11 @@ jobs:
           -File scripts/verify-package/VerifyPackage.ps1
           -PackageRoot "${RUNNER_TEMP}/port-package"
           -ExpectedTmux "${TMUX_BINARY}"
+
+      - name: Install and import both modules by name
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File eng/Test.ps1 -Suite InstallByName -PackageRoot "${RUNNER_TEMP}/port-package"
 
       - name: Run product suites
         run: >-
