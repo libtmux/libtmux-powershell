@@ -16,9 +16,8 @@ each changelog.
 
 #### Pass no socket to tmux unless a variable is set
 
-Both modules now build on libtmux for .NET 0.1.1. A server handle that names no
-socket passes tmux neither `-L` nor `-S`, so tmux picks the server: the one
-`TMUX` names inside a tmux pane, otherwise its default socket. Before,
+When a server handle names no socket, tmux chooses the server from `TMUX`
+inside a pane or uses its default socket. Before,
 `New-TmuxServer` with no parameter passed `-L default` and gave tmux no `TMUX`,
 so a handle made inside a pane still reached the default socket.
 `LIBTMUX_SOCKET_PATH` becomes `-S` and `LIBTMUX_SOCKET` becomes `-L`; the path
@@ -43,8 +42,19 @@ endpoint". (#65)
 - Preserve blank lines in native help examples without displaying control
   characters.
 
+### Packaging
+
+- Both modules bundle libtmux for .NET 0.1.2 in the planned PowerShell Gallery
+  release 0.1.1. The source-review build uses SDK 10.0.404 and can start from
+  the same stable NuGet pins. (#123)
+- Both modules import on PowerShell 7.4.0, the minimum in their manifests.
+  Linux CI installs them by name on 7.4.0 and runs the product suite on the
+  legacy 7.4.20 and maintained 7.6.10 lanes. (#124)
+
 ### Development
 
+- Recheck sockets before reporting a sandbox leak and wait for the Watch
+  fixture's daemon to exit before teardown. (#104)
 - Run the test suites in a sandbox, so that a test, example or documentation
   check that names no socket cannot reach the tmux server you work in.
   `eng/Test.ps1` and each script that builds a handle remove `TMUX`,
@@ -78,6 +88,9 @@ endpoint". (#65)
 
 ### Documentation
 
+- Add a [control-mode job example](examples/ControlModeJob.ps1) that runs a
+  shell command in a split pane in the caller's directory, including names
+  with literal hashes, and reports its output and exit status. (#122)
 - Say what a server handle passes tmux with no socket parameter, and which
   variable becomes `-S` and which `-L`, in the `New-TmuxServer` reference, the
   read guide, the README and the troubleshooting guide, and show in
