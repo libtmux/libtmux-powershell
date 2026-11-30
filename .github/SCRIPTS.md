@@ -98,7 +98,7 @@ $ hyperfine \
 `tmux -S <socket> wait-for -S ready` in each language.
 
 A PowerShell start takes a fifth of the one-second bound with nothing else
-running, and the Product suites run three scripts at once. The bound leaves no
+running, and Product runs several scripts at once. The bound leaves no
 room for the second start a stand-in costs on every tmux call, and little for a
 pane program, which is why neither is rewritten. No suite run with PowerShell
 variants is claimed here.

@@ -190,7 +190,7 @@ try {
                 # MixedCore changes shared files; finish before starting their readers.
                 Invoke-TestScript 'tests/MixedCore.Tests.ps1' @('-ModuleRoot', $installed) $installed
                 Invoke-TestScript 'tests/RecordingTmux.Tests.ps1'
-                $workerLimit = 3
+                $workerLimit = [Math]::Clamp([Environment]::ProcessorCount, 3, 4)
                 $parallelTests = $true
                 # Sandbox starts its own workers. Reap it before admitting the rest of the batch.
                 Invoke-TestScript 'tests/Sandbox.Tests.ps1' @('-ModuleRoot', $installed) $installed
