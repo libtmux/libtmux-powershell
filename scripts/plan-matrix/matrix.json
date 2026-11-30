@@ -1,5 +1,5 @@
 {
-  "$comment": "The Linux CI table. scripts/plan-matrix/PlanMatrix.ps1 turns it into the jobs of ci.yml, so a version is added here and nowhere else in the workflow. scripts/plan-matrix/tests/MatrixManifest.Tests.ps1 checks the documents and the macOS trial against it.",
+  "$comment": "The Linux product matrix. scripts/plan-matrix/PlanMatrix.ps1 plans its jobs. The build job checks the minimum PowerShell version separately. scripts/plan-matrix/tests/MatrixManifest.Tests.ps1 checks the documents and the macOS trial against it.",
   "schemaVersion": 1,
   "powershell": [
     {

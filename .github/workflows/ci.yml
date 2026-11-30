@@ -60,10 +60,8 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
 
 jobs:
-  # What a run covers is decided here from scripts/plan-matrix/matrix.json and
-  # the event, so no job below lists a version. A push and a pull request test
-  # the oldest and newest tmux release; a dispatch with scope full tests the
-  # whole table, and a Gallery release is bound to such a run.
+  # Pushes and pull requests test the oldest and newest tmux releases from
+  # scripts/plan-matrix/matrix.json. A full run covers the table for release.
   plan:
     name: plan
     runs-on: ubuntu-24.04

@@ -12,6 +12,7 @@ then runs the installed `pwsh` to confirm it reports the version.
 The [macOS trial](../../.github/workflows/macos-trial.yml) installs the macOS
 asset the same way. `-Platform osx-x64` or `osx-arm64` picks the asset, and
 `-Sha256` gives its digest, because the table lists only the Linux digests.
+The minimum-version install check also supplies its archive digest directly.
 
 ```console
 $ pwsh -NoLogo -NoProfile -File \

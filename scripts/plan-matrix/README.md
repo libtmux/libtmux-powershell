@@ -3,8 +3,9 @@
 Plans the Linux CI jobs from one table. `matrix.json` lists the PowerShell
 versions, the supported tmux releases with their pinned commits, tmux master,
 and the releases the library refuses. `PlanMatrix.ps1` turns the table and the
-event into the matrix that [`ci.yml`](../../.github/workflows/ci.yml) runs, so
-the workflow lists no version.
+event into the matrix that [`ci.yml`](../../.github/workflows/ci.yml) runs.
+The build job separately installs both modules on the exact PowerShell
+minimum. That host runs only the by-name install and import check.
 
 `ci.yml` runs it twice, in the `plan` and `gate` jobs. A contributor runs it to
 see what a dispatch would cover.

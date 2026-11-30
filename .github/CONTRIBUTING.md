@@ -421,7 +421,8 @@ A push and a pull request run the oldest and the newest tmux release in
 [`matrix.json`](../scripts/plan-matrix/matrix.json), each on both PowerShell
 versions. The whole table, tmux master and the refusal lanes run only when a
 dispatch asks for `scope=full`. [`PlanMatrix.ps1`](../scripts/plan-matrix/README.md)
-decides this from the manifest and the event, so the workflow lists no version.
+selects the matrix legs from the manifest and the event. The separate build job
+also checks that both packages import on the minimum PowerShell version.
 
 A dispatch runs any branch against a tmux outside the table. The workflow file
 has to be on the default branch before `gh workflow run` finds it. This builds
