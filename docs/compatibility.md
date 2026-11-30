@@ -56,8 +56,8 @@ and its [evidence](#evidence).
 | Literal `split-window -p` | not exactly 3.4 | Refused on 3.4. Use `-l` with a percentage such as `30%`. | [`split-window-percent-size`](#evidence) |
 | Literal `refresh-client -l` | 3.6a | Refused by the raw-command cmdlets. | [`clipboard-query`](#evidence) |
 | Literal `select-layout` with a layout string | 3.4 for a layout without a checksum | Refused by the raw-command cmdlets. Use a preset name or a layout read from tmux. | [`layout-without-checksum`](#evidence) |
-| `Set-TmuxLayout` with `main-horizontal-mirrored` or `main-vertical-mirrored` | 3.5 | Refused. Use another preset. | [`layout-mirrored-main`](#evidence) |
-| `Set-TmuxLayout` or a workspace window (`Get-TmuxWorkspacePlan`) with a JSON layout | 3.8 | Refused. Use the checksummed layout from [`$window.Layout`](https://libtmux.org/en/csharp/latest/reference/libtmux-window-layout/). The raw-command cmdlets and control connections are not gated; tmux reports the error. | [`layout-json`](#evidence) |
+| `main-horizontal-mirrored` and `main-vertical-mirrored` layouts | 3.5 | Refused by `Set-TmuxLayout`, `Get-TmuxWorkspacePlan` and the raw-command cmdlets. Use another preset. | [`layout-mirrored-main`](#evidence) |
+| JSON layouts as reported by tmux | 3.8 | Refused by `Set-TmuxLayout`, `Get-TmuxWorkspacePlan` and the raw-command cmdlets. Use a checksummed layout from [`$window.Layout`](https://libtmux.org/en/csharp/latest/reference/libtmux-window-layout/). | [`layout-json`](#evidence) |
 
 The raw-command cmdlets are `Invoke-TmuxCommand`, `Invoke-TmuxChain` and
 `Invoke-TmuxControlCommand`. `Wait-TmuxPaneText` needs no refusal: it attaches
@@ -193,9 +193,9 @@ modules it is 0.1.0-alpha2.
 - **`-ErrorAction`:** a refusal is a non-terminating error, like every other
   operation failure. Use `-ErrorAction Stop` where a refused daemon must not fall
   through as no output; `Get-TmuxSession -ErrorAction SilentlyContinue` hides it.
-- **Control clients:** `Connect-TmuxControl` attaches only after the same check,
-  so `Invoke-TmuxControlCommand` and `Watch-TmuxEvent` need none on its
-  connection.
+- **Control clients:** `Connect-TmuxControl` checks the daemon before attaching.
+  `Invoke-TmuxControlCommand` checks feature requirements against the connected
+  release before sending a command.
 - **`kill-server`:** `Stop-TmuxServer`, and `Invoke-TmuxCommand kill-server`,
   against an endpoint where no daemon answers return an empty successful result
   and dispatch nothing.

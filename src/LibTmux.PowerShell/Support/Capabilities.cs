@@ -147,7 +147,7 @@ internal static class Capabilities
             "3.5",
             ClaimHandling.Refuse,
             "LibTmux.TmuxUnsupportedOnReleaseException",
-            ["Set-TmuxLayout"],
+            ["Set-TmuxLayout", "Get-TmuxWorkspacePlan", "Invoke-TmuxCommand", "Invoke-TmuxChain", "Invoke-TmuxControlCommand"],
             [new("select-layout")]),
         new(
             "layout-json",
@@ -156,7 +156,7 @@ internal static class Capabilities
             "3.8",
             ClaimHandling.Refuse,
             "LibTmux.TmuxUnsupportedOnReleaseException",
-            ["Set-TmuxLayout", "Get-TmuxWorkspacePlan"],
+            ["Set-TmuxLayout", "Get-TmuxWorkspacePlan", "Invoke-TmuxCommand", "Invoke-TmuxChain", "Invoke-TmuxControlCommand"],
             [new("select-layout")]),
         new(
             "clipboard-query",

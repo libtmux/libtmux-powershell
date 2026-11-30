@@ -15,14 +15,16 @@ function Assert-True([bool] $Condition, [string] $Message) {
 # A wrapper that claims a daemon version to the package's version probe and passes everything else
 # through. The probe and the guard on later batches each carry the version in one argument; the
 # guard is pointed back at the real version so the batch is not mistaken for a replaced daemon.
-# StopSelectLayout records a select-layout call and exits 0 without running tmux.
+# StopSelectLayout intercepts layout commands after recording their arguments.
 function New-ClaimingWrapper([string] $Directory, [string] $Real, [string] $Claim, [string] $RealVersion, [string] $ArgvLog = '', [switch] $StopSelectLayout) {
     $path = Join-Path $Directory ('tmux-' + [Guid]::NewGuid().ToString('N'))
     $quoted = "'" + $Real.Replace("'", "'\''") + "'"
     $quotedLog = "'" + $ArgvLog.Replace("'", "'\''") + "'"
     # With a log, every argument of every call is appended on a line of its own, so a test can see what reached tmux.
     $record = if ($ArgvLog) { 'for arg; do printf ''%s\n'' "$arg"; done >> ' + $quotedLog } else { ':' }
-    $stop = if ($StopSelectLayout) { 'for arg; do case "$arg" in select-layout) exit 0;; esac; done' } else { ':' }
+    $stop = if ($StopSelectLayout) {
+        'for arg; do case "$arg" in select-layout|selectl) exit 0;; esac; done'
+    } else { ':' }
     @"
 #!/bin/sh
 for arg; do
@@ -278,44 +280,54 @@ Invoke-WithOwnedTmux {
     }
     Assert-True ((Get-Topology) -ceq $topology) 'a command aimed at a missing target changed the topology'
 
-    # A layout string that is not checksummed crashes releases below 3.4; the package refuses it before sending.
+    # The typed cmdlet validates malformed layouts before dispatch at the tmux floor.
     if ($version -lt [LibTmux.TmuxVersion]::Parse('3.4')) {
-        $window = $session | Get-TmuxWindow | Select-Object -First 1
+        $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath $realRaw $realRaw -StopSelectLayout
+        $layoutServer = New-TmuxServer -SocketPath $fixture.SocketPath -TmuxBinaryPath $layoutWrapper
+        $window = $layoutServer | Get-TmuxSession -Name fixture | Get-TmuxWindow | Select-Object -First 1
         $before = (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $window.Id, '#{window_layout}')).StdOut
         $errors = @()
         $null = $window | Set-TmuxLayout -Layout 'bogus-layout' -ErrorAction SilentlyContinue -ErrorVariable errors
         Assert-True ($errors.Count -eq 1 -and $errors[0].Exception -is [LibTmux.TmuxWindowException] -and
             (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '#{pid}')).StdOut.Trim() -ceq [string] $fixture.ServerPid -and
             (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $window.Id, '#{window_layout}')).StdOut -ceq $before) `
-            'Set-TmuxLayout sent a layout that releases below 3.4 crash on'
+            'Set-TmuxLayout did not refuse a malformed layout at the tmux floor'
     }
 
-    # The same layout sent as a literal command: below 3.4 the package refuses it as the base
-    # TmuxUnsupportedOnReleaseException, since the release decides, and from 3.4 tmux answers the
-    # unknown layout itself.
+    # The wrapper catches layout commands that pass the guard, including the alias.
     $window = $session | Get-TmuxWindow | Select-Object -First 1
     $before = (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $window.Id, '#{window_layout}')).StdOut
-    foreach ($arguments in @(@('select-layout', '-t', $window.Id, 'bogus'), @('selectl', 'bogus'))) {
-        foreach ($route in @('command', 'chain')) {
-            $errors = @()
-            if ($route -eq 'command') {
-                $null = $server | Invoke-TmuxCommand -Arguments $arguments -ErrorAction SilentlyContinue -ErrorVariable errors
-            } else {
-                $null = $server | Invoke-TmuxChain -Command (New-TmuxCommand -Name $arguments[0] -Arguments $arguments[1..($arguments.Count - 1)]) `
-                    -ErrorAction SilentlyContinue -ErrorVariable errors
+    foreach ($case in @(
+        @{ Claim = '3.3a'; Layout = 'bogus'; Id = 'layout-without-checksum'; Safe = '3.4 or newer' },
+        @{ Claim = '3.4'; Layout = 'main-horizontal-mirrored'; Id = 'layout-mirrored-main'; Safe = '3.5 or newer' },
+        @{ Claim = '3.7c'; Layout = '{"V":2,"L":{"t":"p"}}'; Id = 'layout-json'; Safe = '3.8 or newer' }
+    )) {
+        $argvLog = Join-Path $bin ('argv-' + [Guid]::NewGuid().ToString('N'))
+        $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath $case.Claim $realRaw $argvLog -StopSelectLayout
+        $layoutServer = New-TmuxServer -SocketPath $fixture.SocketPath -TmuxBinaryPath $layoutWrapper
+        foreach ($name in @('select-layout', 'selectl')) {
+            $arguments = @('-t', $window.Id, $case.Layout)
+            foreach ($route in @('command', 'chain')) {
+                $errors = @()
+                if ($route -eq 'command') {
+                    $null = $layoutServer | Invoke-TmuxCommand -Arguments (@($name) + $arguments) `
+                        -ErrorAction SilentlyContinue -ErrorVariable errors
+                } else {
+                    $null = $layoutServer | Invoke-TmuxChain -Command (New-TmuxCommand -Name $name -Arguments $arguments) `
+                        -ErrorAction SilentlyContinue -ErrorVariable errors
+                }
+                $sent = @(if (Test-Path -LiteralPath $argvLog) { Get-Content -LiteralPath $argvLog })
+                Assert-True ($sent -cnotcontains 'select-layout' -and $sent -cnotcontains 'selectl') `
+                    "$name through $route reached the wrapper for $($case.Id) on claimed tmux $($case.Claim)"
+                Assert-True ((Test-Unsupported $errors $case.Id $case.Claim $case.Safe '*' 'NotDispatched') -and
+                    $errors[0].Exception.Command -ceq 'select-layout') `
+                    "$name through $route did not report the $($case.Id) refusal on claimed tmux $($case.Claim)"
             }
-            if ($version -lt [LibTmux.TmuxVersion]::Parse('3.4')) {
-                Assert-True (Test-Unsupported $errors 'layout-without-checksum' $realRaw '3.4 or newer' '*crashes on the layout*') `
-                    "$($arguments -join ' ') was not refused as TmuxUnsupportedOnReleaseException by $route"
-            } else {
-                Assert-True ($errors.Count -eq 1 -and $errors[0].Exception -is [LibTmux.TmuxCommandException]) `
-                    "$($arguments -join ' ') was not answered by tmux itself through $route"
-            }
-            Assert-True ((Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '#{pid}')).StdOut.Trim() -ceq [string] $fixture.ServerPid -and
-                (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $window.Id, '#{window_layout}')).StdOut -ceq $before) `
-                "$($arguments -join ' ') through $route changed the daemon or the window"
         }
     }
+    Assert-True ((Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '#{pid}')).StdOut.Trim() -ceq [string] $fixture.ServerPid -and
+        (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $window.Id, '#{window_layout}')).StdOut -ceq $before) `
+        'a refused layout changed the daemon or the window'
 
     # A command list is read one command at a time: a refused command stops the whole list, so the
     # commands before it do not run either, and the same list without one runs both. A chain is a list,
@@ -398,7 +410,7 @@ windows:
         @{ Claim = '3.7c'; Layout = '{"V":2,"L":{"t":"p"}}'; Id = 'layout-json'; Safe = '3.8 or newer' },
         @{ Claim = '3.7c'; Layout = ' {"V":2,"L":{"t":"p"}}'; Id = 'layout-json'; Safe = '3.8 or newer' }
     )) {
-        $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath $case.Claim $realRaw
+        $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath $case.Claim $realRaw -StopSelectLayout
         $layoutServer = New-TmuxServer -SocketPath $fixture.SocketPath -TmuxBinaryPath $layoutWrapper
         $layoutWindow = $layoutServer | Get-TmuxSession -Name fixture | Get-TmuxWindow | Select-Object -First 1
         $errors = @()
@@ -422,7 +434,7 @@ windows:
     $sent = @(if (Test-Path -LiteralPath $argvLog) { Get-Content -LiteralPath $argvLog })
     Assert-True (($sent -ccontains 'select-layout') -and ($sent -ccontains $jsonLayout)) `
         'Set-TmuxLayout did not send select-layout with the JSON layout on a claimed 3.8'
-    $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath '3.4' $realRaw
+    $layoutWrapper = New-ClaimingWrapper $bin $fixture.TmuxPath '3.4' $realRaw -StopSelectLayout
     $layoutServer = New-TmuxServer -SocketPath $fixture.SocketPath -TmuxBinaryPath $layoutWrapper
     $layoutWindow = $layoutServer | Get-TmuxSession -Name fixture | Get-TmuxWindow | Select-Object -First 1
     $errors = @()

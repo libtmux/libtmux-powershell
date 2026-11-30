@@ -90,7 +90,11 @@
       "handling": "refuse",
       "error": "LibTmux.TmuxUnsupportedOnReleaseException",
       "apis": [
-        "Set-TmuxLayout"
+        "Set-TmuxLayout",
+        "Get-TmuxWorkspacePlan",
+        "Invoke-TmuxCommand",
+        "Invoke-TmuxChain",
+        "Invoke-TmuxControlCommand"
       ],
       "commands": [
         {
@@ -107,7 +111,10 @@
       "error": "LibTmux.TmuxUnsupportedOnReleaseException",
       "apis": [
         "Set-TmuxLayout",
-        "Get-TmuxWorkspacePlan"
+        "Get-TmuxWorkspacePlan",
+        "Invoke-TmuxCommand",
+        "Invoke-TmuxChain",
+        "Invoke-TmuxControlCommand"
       ],
       "commands": [
         {
