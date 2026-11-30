@@ -175,7 +175,7 @@ $ pwsh -NoLogo -NoProfile -File eng/Test.ps1 \
 ```
 
 The `Install` and `All` suites select PSResourceGet 1.1.1 on the baseline
-runtime and 1.2.0 on PowerShell 7.6 or later. Both are exact pins; the runner
+runtime and 1.2.1 on PowerShell 7.6 or later. Both are exact pins; the runner
 does not download a missing version. Use `-PSResourceGetVersion` to select
 either pin explicitly when verifying a different installed tool combination.
 
@@ -416,14 +416,14 @@ decides this from the manifest and the event, so the workflow lists no version.
 
 A dispatch runs any branch against a tmux outside the table. The workflow file
 has to be on the default branch before `gh workflow run` finds it. This builds
-tmux 3.6b and tmux master from source and runs both on PowerShell 7.6.6:
+tmux 3.6b and tmux master from source and runs both on PowerShell 7.6.10:
 
 ```console
 $ gh workflow run ci.yml \
     --ref my-branch \
     -f scope=custom \
     -f tmux-ref=3.6b,master \
-    -f pwsh=7.6.6
+    -f pwsh=7.6.10
 ```
 
 `tmux-ref` takes versions, tags, branches and full 40-character commits from

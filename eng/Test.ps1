@@ -2,8 +2,8 @@
 param(
     [ValidateSet('Package', 'Install', 'Sandbox', 'Socket', 'VersionCheck', 'Features', 'Capabilities', 'Read', 'Snapshot', 'Formatting', 'Completion', 'Capture', 'Create', 'Remove', 'Rename', 'Input', 'PaneRun', 'PaneTextWait', 'PaneTextContract', 'Wait', 'Options', 'Hooks', 'Environment', 'Layout', 'Placement', 'Clients', 'Attachment', 'Commands', 'Watch', 'Criteria', 'Selectors', 'SourceQuery', 'WorkspaceFiles', 'WorkspaceDiscovery', 'WorkspaceValidation', 'WorkspaceApply', 'WorkspaceCorpus', 'WorkspaceSerialization', 'Runtime', 'Help', 'Examples', 'Guides', 'Fixture', 'RecordingTmux', 'Product', 'Documentation', 'All')] [string] $Suite = 'All',
     [string] $PackageRoot,
-    [ValidateSet('1.1.1', '1.2.0')]
-    [string] $PSResourceGetVersion = $(if ($PSVersionTable.PSVersion -ge [version] '7.6') { '1.2.0' } else { '1.1.1' })
+    [ValidateSet('1.1.1', '1.2.1')]
+    [string] $PSResourceGetVersion = $(if ($PSVersionTable.PSVersion -ge [version] '7.6') { '1.2.1' } else { '1.1.1' })
 )
 
 $ErrorActionPreference = 'Stop'

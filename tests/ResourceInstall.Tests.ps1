@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $PackageRoot,
-    [ValidateSet('1.1.1', '1.2.0')] [string] $PSResourceGetVersion = '1.1.1',
+    [ValidateSet('1.1.1', '1.2.1')] [string] $PSResourceGetVersion = '1.1.1',
     [switch] $Gallery,
     [switch] $SaveWorker,
     [string] $OwnedRoot,
