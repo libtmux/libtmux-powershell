@@ -20,7 +20,7 @@ $references = @(
     [LibTmux.Server].Assembly.Location
     [Management.Automation.PSCmdlet].Assembly.Location
 ) + @(Get-ChildItem "$PSHOME/ref/*.dll" | Select-Object -ExpandProperty FullName)
-Add-Type -Path "$PSScriptRoot/support/WaitContextProbe.cs" -ReferencedAssemblies $references -CompilerOptions '/nowarn:1701'
+Add-Type -Path "$PSScriptRoot/support/WaitContextProbe.cs" -ReferencedAssemblies $references -CompilerOptions '/nowarn:1701,1702'
 [LibTmux.Testing.WaitContextProbe]::AssertCancellationDoesNotCaptureContext()
 
 function Assert-NextSignal($Fixture, $Server, [string] $Channel, [double] $Timeout = 0.5) {

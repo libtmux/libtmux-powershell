@@ -13,6 +13,8 @@ if ([IO.Path]::GetDirectoryName($env:HOME) -cne $env:TMUX_TMPDIR -or
     throw 'Run the by-name install with eng/Test.ps1 to give PSResourceGet a private user profile.'
 }
 
+$packageManager = 'Microsoft.PowerShell.PSResourceGet'
+$manager = Import-Module "$PSHOME/Modules/$packageManager/$packageManager.psd1" -PassThru
 $release = & "$PSScriptRoot/../eng/ReleaseVersion.ps1"
 $feed = Start-ResourceFeed -PackageRoot $PackageRoot -Version $release.PackageVersion
 try {
@@ -29,6 +31,6 @@ try {
         if ($module.ModuleBase -cne (Join-Path $moduleRoot "$name/$($release.ModuleVersion)")) {
             throw "$name loaded from outside its installed package."
         }
-        "PASS installed and imported $name $($module.Version) by name on PowerShell $($PSVersionTable.PSVersion)"
+        "PASS installed and imported $name $($module.Version) by name on PowerShell $($PSVersionTable.PSVersion) with PSResourceGet $($manager.Version)"
     }
 } finally { Stop-ResourceFeed $feed }

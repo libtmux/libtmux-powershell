@@ -12,7 +12,7 @@ function Assert-Watch([bool] $Condition, [string] $Message) {
 }
 Assert-Watch ($null -ne (Get-Command 'LibTmux\Watch-TmuxEvent' -ErrorAction SilentlyContinue)) 'installed module has no native Watch-TmuxEvent command'
 $references = @([LibTmux.Server].Assembly.Location) + @(Get-ChildItem "$PSHOME/ref/*.dll" | Select-Object -ExpandProperty FullName)
-Add-Type -Path "$PSScriptRoot/support/WatchProbe.cs" -ReferencedAssemblies $references -CompilerOptions '/nowarn:1701'
+Add-Type -Path "$PSScriptRoot/support/WatchProbe.cs" -ReferencedAssemblies $references -CompilerOptions '/nowarn:1701,1702'
 
 $offline = New-TmuxServer -SocketName watch-preview -TmuxBinaryPath '/missing-watch-preview'
 Assert-Watch (@($offline | Watch-TmuxEvent -Target fixture -WhatIf).Count -eq 0) 'owned preview contacted tmux'
