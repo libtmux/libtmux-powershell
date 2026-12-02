@@ -5,7 +5,7 @@ Records and reports one leg of the advisory
 actions.
 
 `provenance` runs after the leg installs PowerShell and builds tmux with
-[build-tmux-macos](../build-tmux-macos/README.md), and exits 1 unless:
+[`libtmux/setup-tmux`](https://github.com/libtmux/setup-tmux), and exits 1 unless:
 
 - the first `tmux` on `PATH` is the one built, and the core checkout is at the
   pinned revision;
@@ -16,7 +16,7 @@ actions.
   [verify-package](../verify-package/README.md).
 
 It then writes the record of what ran, with the digests of PowerShell and tmux,
-the Homebrew versions and the packages, as `-Output`.
+the `setup-tmux` `build.json` metadata and the packages, as `-Output`.
 
 `report` runs after the suites, which the trial does not let fail the job. It
 writes a one-line JSON record of the leg's suite outcomes to `-Output`, appends

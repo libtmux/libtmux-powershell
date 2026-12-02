@@ -54,8 +54,8 @@ Assert-CiMutation "    needs: plan`n    name: build and pack" "    needs: []`n  
 $legName = "    needs: [plan, port]`n    name: PowerShell `${{ matrix.powershell }} / tmux `${{ matrix.tmux }}`n"
 Assert-CiMutation $legName $legName.Replace('[plan, port]', '[port]') 'matrix: needs must be [plan, port]'
 
-# tmux builds through the shared action.
-Assert-CiMutation 'name: Select the tmux build' "name: Build tmux`n        run: sh autogen.sh`n      - name: Select the tmux build" 'build tmux with the shared build-tmux action'
+# tmux builds through libtmux/setup-tmux.
+Assert-CiMutation 'name: Select the tmux build' "name: Build tmux`n        run: sh autogen.sh`n      - name: Select the tmux build" 'build tmux with libtmux/setup-tmux'
 
 # The gate keeps checking the plan.
 Assert-CiMutation 'run: pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 gate' 'run: true' 'gate: must check the needs context'
@@ -148,8 +148,10 @@ Assert-Empty (Get-PythonProblem 'x.yml' "      - run: echo pythonic`n") 'A word 
 
 # A shared action is pinned to a full commit.
 Assert-Empty (Get-UnpinnedActionProblem 'ci.yml' $ci) 'ci.yml pins'
-foreach ($ref in 'main', 'v1', 'bd3bae7', '') {
-    Assert-That (@(Get-UnpinnedActionProblem 'x.yml' "      - uses: libtmux/.github/actions/apt-get@$ref`n").Count -eq 1) `
-        "A shared action at '$ref' went unreported."
+foreach ($action in 'libtmux/.github/actions/apt-get', 'libtmux/setup-tmux') {
+    foreach ($ref in 'main', 'v1', 'bd3bae7', '') {
+        Assert-That (@(Get-UnpinnedActionProblem 'x.yml' "      - uses: $action@$ref`n").Count -eq 1) `
+            "A shared action $action at '$ref' went unreported."
+    }
 }
 'PASS workflow checks: this repository passes and each planted fault is reported'
