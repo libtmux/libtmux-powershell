@@ -5,9 +5,9 @@ param(
     [Parameter(Mandatory)] [string] $SessionId,
     [Parameter(Mandatory)] [ValidateSet('Detach', 'ReadOnly', 'Cancel', 'Nested', 'WhatIf', 'Redirected')] [string] $Mode,
     [string] $CancelChannel,
-    # The owner's tmux, socket and channel: the child signals the channel once it has prepared.
-    [string] $ReadyBinary,
-    [string] $ReadySocket,
+    # The outer tmux owns the preparation and cancellation signals.
+    [string] $OwnerBinary,
+    [string] $OwnerSocket,
     [string] $ReadyChannel,
     [Parameter(Mandatory)] [string] $ResultPath
 )
@@ -26,7 +26,7 @@ $runspace = $null
 $pipeline = $null
 function Send-AttachmentPrepared {
     if (!$ReadyChannel) { return }
-    & $ReadyBinary -S $ReadySocket -f /dev/null wait-for -S $ReadyChannel
+    & $OwnerBinary -S $OwnerSocket -f /dev/null wait-for -S $ReadyChannel
     if ($LASTEXITCODE) { throw 'The owner did not accept the readiness signal.' }
 }
 # The terminal settings stty reports, so the owner can see that attaching restored them.
@@ -76,14 +76,9 @@ windows:
         $null = $pipeline.AddCommand('LibTmux\Enter-TmuxSession').AddParameter('Session', $session)
         Send-AttachmentPrepared
         $invocation = $pipeline.BeginInvoke()
-        $wait = $server.OpenWaitChannel($CancelChannel)
-        try {
-            if (!$wait.WaitAsync([TimeSpan]::FromSeconds(5)).GetAwaiter().GetResult()) {
-                throw 'Parent did not signal cancellation after attachment.'
-            }
-        } finally {
-            $wait.DisposeAsync().AsTask().GetAwaiter().GetResult()
-        }
+        # The parent bounds its foreground checks and tears down the owner on failure.
+        & $OwnerBinary -S $OwnerSocket -f /dev/null wait-for $CancelChannel
+        if ($LASTEXITCODE) { throw 'The attachment owner closed before it requested cancellation.' }
         $stop = $pipeline.BeginStop($null, $null)
         if (!$stop.AsyncWaitHandle.WaitOne(1000)) { throw 'Pipeline stop exceeded one second.' }
         $pipeline.EndStop($stop)

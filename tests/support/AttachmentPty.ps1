@@ -80,7 +80,7 @@ function Invoke-AttachmentCase {
         $child = @([Environment]::ProcessPath, '-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'AttachmentChild.ps1'),
             '-ModuleRoot', $ModuleRoot, '-Binary', $Inner.TmuxPath, '-Socket', $Inner.SocketPath,
             '-SessionId', $Borrowed.Session, '-Mode', $Mode, '-CancelChannel', $cancel, '-ResultPath', $resultPath,
-            '-ReadyBinary', $Outer.TmuxPath, '-ReadySocket', $Outer.SocketPath, '-ReadyChannel', $ready)
+            '-OwnerBinary', $Outer.TmuxPath, '-OwnerSocket', $Outer.SocketPath, '-ReadyChannel', $ready)
         $null = Invoke-AttachmentTmux $Outer (@('respawn-pane', '-k', '-t', 'fixture:0.0') + $child)
         if ($Mode -cin @('Detach', 'ReadOnly', 'Cancel')) {
             # Startup, import and help belong to the outer budget. Attachment gets its own five seconds.
@@ -110,7 +110,7 @@ function Invoke-AttachmentCase {
                 $target = if ($workspacePane) { $workspacePane } else { "$($Borrowed.Session):" }
                 Assert-Attachment ((Invoke-AttachmentTmux $Inner @('capture-pane', '-p', '-t', $target)).Contains($marker)) `
                     'Foreground input did not reach the attached pane.'
-                if ($Mode -ceq 'Cancel') { $null = Invoke-AttachmentTmux $Inner @('wait-for', '-S', $cancel) }
+                if ($Mode -ceq 'Cancel') { $null = Invoke-AttachmentTmux $Outer @('wait-for', '-S', $cancel) }
                 else { $null = Invoke-AttachmentTmux $Inner @('detach-client', '-t', $selected[0][1]) }
             }
         }
