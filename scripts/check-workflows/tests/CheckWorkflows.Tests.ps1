@@ -55,6 +55,8 @@ $legName = "    needs: [plan, port]`n    name: PowerShell `${{ matrix.powershell
 Assert-CiMutation $legName $legName.Replace('[plan, port]', '[port]') 'matrix: needs must be [plan, port]'
 
 # tmux builds through libtmux/setup-tmux.
+$gitRefInput = 'version: ${{ matrix.tmux_commit || format(''ref:{0}'', matrix.tmux) }}'
+Assert-That ($ci.Contains($gitRefInput)) 'An unpinned tmux ref can select a release archive.'
 Assert-CiMutation 'name: Select the tmux build' "name: Build tmux`n        run: sh autogen.sh`n      - name: Select the tmux build" 'build tmux with libtmux/setup-tmux'
 
 # The gate keeps checking the plan.
