@@ -7,7 +7,11 @@ here. Changes that span both modules, such as documentation, development and
 packaging, are in the [main
 changelog](https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.md).
 
-## 0.1.1 - Unreleased
+## 0.1.2 - Unreleased
+
+No entries for `LibTmux.Workspace`.
+
+## 0.1.1 - 2026-12-05
 
 No entries for `LibTmux.Workspace`.
 
