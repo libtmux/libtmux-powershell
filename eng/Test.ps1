@@ -164,10 +164,12 @@ try {
         if (!$PackageRoot) { throw '-PackageRoot must name the artifact directory to test.' }
         $PackageRoot = (Resolve-Path -LiteralPath $PackageRoot).Path
         if ($Suite -eq 'InstallByName') {
-            $installHome = [IO.Directory]::CreateDirectory((Join-Path $sandbox ([Guid]::NewGuid().ToString('N'))))
-            try {
-                Invoke-TestScript 'tests/InstallByName.Tests.ps1' @('-PackageRoot', $PackageRoot) -InstallHome $installHome.FullName
-            } finally { $installHome.Delete($true) }
+            foreach ($name in 'LibTmux', 'LibTmux.Workspace') {
+                $installHome = [IO.Directory]::CreateDirectory((Join-Path $sandbox ([Guid]::NewGuid().ToString('N'))))
+                try {
+                    Invoke-TestScript 'tests/InstallByName.Tests.ps1' @('-PackageRoot', $PackageRoot, '-ModuleName', $name) -InstallHome $installHome.FullName
+                } finally { $installHome.Delete($true) }
+            }
         } else {
             Invoke-TestScript 'tests/ResourceInstall.Tests.ps1' @('-PackageRoot', $PackageRoot,
                 '-PSResourceGetVersion', $PSResourceGetVersion)

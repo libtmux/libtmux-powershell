@@ -196,8 +196,9 @@ does not download a missing version. Use `-PSResourceGetVersion` to select
 either pin explicitly when verifying a different installed tool combination.
 
 Use `-Suite InstallByName` with the same package directory to run
-`Install-PSResource` and `Import-Module` for both module names in a disposable
-user profile. Linux CI runs this check with the package manager bundled in
+`Install-PSResource` and `Import-Module` for each module in a fresh user
+profile. Installing Workspace alone must also install its exact core
+dependency. Linux CI runs this check with the package manager bundled in
 PowerShell 7.4.0 as well as on the full product lanes.
 
 Execute the owned real-tmux fixture's lifecycle checks:

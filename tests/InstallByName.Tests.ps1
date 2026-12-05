@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)] [string] $PackageRoot)
+param(
+    [Parameter(Mandatory)] [string] $PackageRoot,
+    [Parameter(Mandatory)] [ValidateSet('LibTmux', 'LibTmux.Workspace')] [string] $ModuleName
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -25,12 +28,19 @@ try {
         Prerelease = [bool] $release.Prerelease
         Scope = 'CurrentUser'
     }
-    foreach ($name in 'LibTmux', 'LibTmux.Workspace') {
-        Install-PSResource -Name $name @install -TrustRepository -Quiet
-        $module = Import-Module -Name $name -RequiredVersion $release.ModuleVersion -PassThru
-        if ($module.ModuleBase -cne (Join-Path $moduleRoot "$name/$($release.ModuleVersion)")) {
-            throw "$name loaded from outside its installed package."
-        }
-        "PASS installed and imported $name $($module.Version) by name on PowerShell $($PSVersionTable.PSVersion) with PSResourceGet $($manager.Version)"
+    if (Test-Path -LiteralPath (Join-Path $moduleRoot 'LibTmux')) {
+        throw 'The install must start in a profile without the core module.'
     }
+    Install-PSResource -Name $ModuleName @install -TrustRepository -Quiet
+    $module = Import-Module -Name $ModuleName -RequiredVersion $release.ModuleVersion -PassThru
+    if ($module.ModuleBase -cne (Join-Path $moduleRoot "$ModuleName/$($release.ModuleVersion)")) {
+        throw "$ModuleName loaded from outside its installed package."
+    }
+    if ($ModuleName -ceq 'LibTmux.Workspace') {
+        $core = Get-Module -Name LibTmux
+        if (!$core -or $core.ModuleBase -cne (Join-Path $moduleRoot "LibTmux/$($release.ModuleVersion)")) {
+            throw 'Installing Workspace must supply the exact core module in the private profile.'
+        }
+    }
+    "PASS installed and imported $ModuleName $($module.Version) by name on PowerShell $($PSVersionTable.PSVersion) with PSResourceGet $($manager.Version)"
 } finally { Stop-ResourceFeed $feed }
