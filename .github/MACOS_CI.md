@@ -44,8 +44,10 @@ What a test needs so it passes on macOS as well as Linux.
 
 ## Building tmux
 
-The trial builds tmux with utf8proc and verifies the source tag and binary
-architecture. [macOS build script](../scripts/build-tmux-macos/README.md)
+The trial and stress workflows build pinned tmux commits with
+[libtmux/setup-tmux](https://github.com/libtmux/setup-tmux). The macOS jobs
+verify binary architecture. The trial records the tmux source commit and
+package digests.
 
 ## Reproducing on Linux
 

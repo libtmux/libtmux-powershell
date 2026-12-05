@@ -56,15 +56,14 @@ jobs:
           global-json-file: global.json
 
       - uses: ./.github/actions/macos-toolchain
+        id: toolchain
         if: runner.os == 'macOS'
         with:
           arch: arm64
           asset_arch: arm64
           powershell: '7.4.20'
           powershell_sha256: 7f9a2503304ee239330f5c4ccc7eef11894b095d7ccb8f9fa78a16c6ee508edc
-          tmux: ${{ env.TMUX_VERSION }}
           tmux_commit: ${{ env.TMUX_SOURCE_COMMIT }}
-          tmux_root: ${{ runner.temp }}/tmux
 
       - name: Install official PowerShell 7.4.20
         if: runner.os == 'Linux'
@@ -73,28 +72,27 @@ jobs:
       - name: Build tmux
         id: tmux
         if: runner.os == 'Linux'
-        uses: libtmux/.github/actions/build-tmux@30f81842b1e639ea4e25f93f1f2543504178e228
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          ref: ${{ env.TMUX_SOURCE_COMMIT }}
+          version: ${{ env.TMUX_SOURCE_COMMIT }}
           add-to-path: 'true'
-
-      - name: Select the tmux build
-        if: runner.os == 'Linux'
-        env:
-          TMUX_BUILD: ${{ steps.tmux.outputs.binary }}
-        run: printf 'TMUX_BINARY=%s\n' "${TMUX_BUILD}" >> "${GITHUB_ENV}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: macos-trial-package
           path: ${{ runner.temp }}/port-package
 
-      - name: Check the installed package bytes
-        run: >-
-          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File scripts/verify-package/VerifyPackage.ps1
-          -PackageRoot "${RUNNER_TEMP}/port-package"
-          -ExpectedTmux "${TMUX_BINARY}"
+      - name: Verify tmux and the installed packages
+        env:
+          TMUX_BINARY: ${{ steps.toolchain.outputs.binary || steps.tmux.outputs.binary }}
+          TMUX_SOURCE: ${{ steps.toolchain.outputs.source || steps.tmux.outputs.source }}
+        run: |
+          test "$("${TMUX_BINARY}" -V)" = "tmux ${TMUX_VERSION}"
+          test "${TMUX_SOURCE}" = "${TMUX_SOURCE_COMMIT}"
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile \
+            -File scripts/verify-package/VerifyPackage.ps1 \
+            -PackageRoot "${RUNNER_TEMP}/port-package" \
+            -ExpectedTmux "${TMUX_BINARY}"
 
       - name: Test stress report collection
         run: >-
