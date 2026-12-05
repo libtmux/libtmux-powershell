@@ -73,9 +73,11 @@ function Set-TestEvidence {
     } | ConvertTo-Json -Depth 5 | Set-Content "$owned/release-provenance.json"
 }
 
-function Assert-PublishFailure([string] $Reason, [switch] $Upload, [string] $Revision = $source) {
+function Assert-PublishFailure([string] $Reason, [switch] $Upload, [string] $Revision = $source, [string] $ReleaseTag) {
     $failure = $null
-    try { & $publisher -PackageRoot $owned -SourceCommit $Revision -Publish:$Upload | Out-Null }
+    try {
+        & $publisher -PackageRoot $owned -SourceCommit $Revision -ReleaseTag $ReleaseTag -Publish:$Upload | Out-Null
+    }
     catch { $failure = $_ }
     if (!$failure -or $failure.Exception.Message -notmatch $Reason) {
         throw "Publisher did not reject the invalid candidate for $Reason."
@@ -128,7 +130,13 @@ try {
     }
     Set-TestEvidence
     & $publisher -PackageRoot $owned -SourceCommit $source | Out-Null
+    & $publisher -PackageRoot $owned -SourceCommit $source -ReleaseTag '' | Out-Null
+    $approvedTag = "v$expectedVersion"
+    & $publisher -PackageRoot $owned -SourceCommit $source -ReleaseTag $approvedTag | Out-Null
     if ($reads.Count -or $uploads.Count) { throw 'Dry run performed network I/O.' }
+    $otherTag = if ($approvedTag -ceq 'v0.1.2') { 'v0.1.3' } else { 'v0.1.2' }
+    $tagError = 'Release tag.*' + [regex]::Escape($approvedTag)
+    Assert-PublishFailure $tagError -ReleaseTag $otherTag
     # A module ships its own changelog, and its release notes link it.
     foreach ($case in @(
         @{ Reason = 'missing the module changelog'; Arguments = @{ NoChangelog = $true } },
@@ -162,6 +170,8 @@ try {
     if ($reads.Count -or $uploads.Count) { throw 'Missing credentials reached Gallery.' }
 
     $env:PSGALLERY_API_KEY = 'fixture-credential'
+    Assert-PublishFailure $tagError -Upload -ReleaseTag $otherTag
+    if ($reads.Count -or $uploads.Count) { throw 'A different release tag reached Gallery.' }
     $failureCode = 500
     Assert-PublishFailure 'Gallery' -Upload
     if ($uploads.Count) { throw 'Gallery server failure was treated as a missing package.' }
@@ -177,7 +187,7 @@ try {
     }
     $failWorkspace = $false
     $uploads.Clear()
-    & $publisher -PackageRoot $owned -SourceCommit $source -Publish | Out-Null
+    & $publisher -PackageRoot $owned -SourceCommit $source -ReleaseTag $approvedTag -Publish | Out-Null
     $journal = Get-Content "$owned/publication-evidence.json" -Raw | ConvertFrom-Json
     if (($uploads -join ',') -cne 'LibTmux.Workspace' -or
         $journal.packages[0].status -cne 'reused' -or !$journal.packages[1].verified) {
@@ -208,7 +218,7 @@ try {
     if ($uploads.Count -or $journal.packages[1].verified) {
         throw 'Retry reused a Gallery package with an altered core dependency.'
     }
-    'PASS offline archives, provenance, missing key, HTTP failure, upload order and partial recovery'
+    'PASS offline archives, release tags, provenance, missing key, HTTP failure, upload order and partial recovery'
 } finally {
     $null = [Environment]::SetEnvironmentVariable('PSGALLERY_API_KEY', $null)
     Remove-Item -LiteralPath $owned -Recurse -Force
