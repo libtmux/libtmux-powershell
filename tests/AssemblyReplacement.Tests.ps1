@@ -1,7 +1,8 @@
 param([Parameter(Mandatory)] [string] $ModuleRoot)
 
 $ErrorActionPreference = 'Stop'
-$module = Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux/0.1.0'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$module = Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux/$moduleVersion"
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('libtmux-powershell-replacement-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item $temporary -ItemType Directory
 try {

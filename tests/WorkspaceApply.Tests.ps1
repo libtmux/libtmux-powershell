@@ -3,9 +3,10 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: reviewed application and cancellation require owned tmux.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $root = (Resolve-Path $ModuleRoot).Path
-$coreModule = Join-Path $root 'LibTmux/0.1.0/LibTmux.psd1'
-$workspaceModule = Join-Path $root 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1'
+$coreModule = Join-Path $root "LibTmux/$moduleVersion/LibTmux.psd1"
+$workspaceModule = Join-Path $root "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1"
 Import-Module $coreModule
 Import-Module $workspaceModule
 . "$PSScriptRoot/support/OwnedTmux.ps1"

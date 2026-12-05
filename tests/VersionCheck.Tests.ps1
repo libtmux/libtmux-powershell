@@ -3,8 +3,9 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Integration: cmdlets check the connected daemon before they dispatch.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 
 function Assert-True([bool] $Condition, [string] $Message) {
@@ -34,7 +35,7 @@ function Invoke-BoundedRead($Server, [string] $Label, [int] $Seconds = 10) {
             $errors = @()
             $rows = @($Server | Get-TmuxSession -ErrorAction SilentlyContinue -ErrorVariable errors)
             [pscustomobject]@{ Rows = $rows.Count; Errors = @($errors) }
-        }).AddArgument((Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')).AddArgument($Server)
+        }).AddArgument((Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")).AddArgument($Server)
         $pending = $shell.BeginInvoke()
         if (-not $pending.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($Seconds))) {
             $shell.Stop()
@@ -205,7 +206,7 @@ esac
 
         # Objects captured while a daemon looked supported must refuse once it is replaced by a daemon
         # below the floor: the double claims 3.4, which keeps the library off control mode, and passes the guard until the flip, then tells the truth.
-        Import-Module (Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+        Import-Module (Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
         $flipped = Join-Path $fixture.DirectoryPath 'flipped-below'
         $hostMarker = Join-Path $fixture.DirectoryPath 'host-script-ran'
         $below = New-Wrapper $bin 'tmux-below' $fixture.TmuxPath @"

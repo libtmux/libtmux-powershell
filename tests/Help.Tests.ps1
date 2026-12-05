@@ -9,6 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
 
 # The registry is independent of discovered help; new examples cannot inherit a fallback assertion.
@@ -18,7 +19,7 @@ $assertions = Get-HelpExampleAssertion
 function Get-HelpAdmissionContext {
     $files = @(Get-Item $PSCommandPath) + @(Get-ChildItem "$PSScriptRoot/support" -File) + @(
         foreach ($module in @('LibTmux', 'LibTmux.Workspace')) {
-            Get-ChildItem (Join-Path $ModuleRoot "$module/0.1.0") -File -Recurse
+            Get-ChildItem (Join-Path $ModuleRoot "$module/$moduleVersion") -File -Recurse
         }
     )
     $hashes = @($files | Sort-Object FullName | ForEach-Object {
@@ -119,7 +120,7 @@ function Get-UnnamedCmdlet([string] $Prose, [string[]] $Name) {
 
 $examples = [Collections.Generic.List[object]]::new()
 foreach ($module in @('LibTmux', 'LibTmux.Workspace')) {
-    Import-Module (Join-Path $ModuleRoot "$module/0.1.0/$module.psd1")
+    Import-Module (Join-Path $ModuleRoot "$module/$moduleVersion/$module.psd1")
     foreach ($command in Get-Command -Module $module) {
         if ($requiredCommands -and !$requiredCommands.Contains("$module\$($command.Name)")) { continue }
         $help = Get-Help "$module\$($command.Name)" -Full

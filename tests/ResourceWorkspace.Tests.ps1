@@ -3,14 +3,15 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: use the modules saved by PSResourceGet against owned tmux.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $modules = (Resolve-Path -LiteralPath $ModuleRoot).Path
 
-Import-Module LibTmux.Workspace -RequiredVersion '0.1.0' -ErrorAction Stop
+Import-Module LibTmux.Workspace -RequiredVersion $moduleVersion -ErrorAction Stop
 $core = @(Get-Module LibTmux)
 $workspace = @(Get-Module LibTmux.Workspace)
 foreach ($entry in @(@{ Name = 'LibTmux'; Loaded = $core },
         @{ Name = 'LibTmux.Workspace'; Loaded = $workspace })) {
-    $expected = Join-Path $modules "$($entry.Name)/0.1.0"
+    $expected = Join-Path $modules "$($entry.Name)/$moduleVersion"
     if ($entry.Loaded.Count -ne 1 -or $entry.Loaded[0].ModuleBase -cne $expected) {
         throw "The package consumer loaded another $($entry.Name) module."
     }

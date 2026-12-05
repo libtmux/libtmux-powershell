@@ -2,7 +2,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 
 function Assert-WorkspaceValidation([bool] $Condition, [string] $Message) {
     if (!$Condition) { throw "Workspace validation: $Message" }

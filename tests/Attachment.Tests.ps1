@@ -3,8 +3,9 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: foreground attachment needs an owned Unix PTY and live tmux.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 . "$PSScriptRoot/support/AttachmentPty.ps1"
 
 function Assert-Attachment([bool] $Condition, [string] $Message) {

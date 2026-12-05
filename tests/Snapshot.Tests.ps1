@@ -3,7 +3,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Integration: captured graphs and contradictory reads use only an owned endpoint.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 
 function Assert-Snapshot([bool] $Condition, [string] $Message) {

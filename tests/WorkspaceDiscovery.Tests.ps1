@@ -2,7 +2,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 
 function Assert-Discovery([bool] $Condition, [string] $Message) {
     if (!$Condition) { throw "Workspace discovery: $Message" }
@@ -121,7 +122,7 @@ try {
 
     $binding = [PowerShell]::Create()
     try {
-        $null = $binding.AddCommand('Import-Module').AddArgument((Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')).Invoke()
+        $null = $binding.AddCommand('Import-Module').AddArgument((Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")).Invoke()
         $binding.Commands.Clear()
         $null = $binding.AddCommand('LibTmux.Workspace\Get-TmuxWorkspace').AddParameter('SearchIn', [string[]] @('Session'))
         $failure = $null

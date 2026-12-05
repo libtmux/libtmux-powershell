@@ -3,9 +3,10 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Integration: optional features are refused per operation, before any effect.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
-Import-Module (Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
+Import-Module (Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 
 function Assert-True([bool] $Condition, [string] $Message) {
@@ -134,7 +135,7 @@ Invoke-WithOwnedTmux {
     $attachLog = Join-Path $bin ('argv-' + [Guid]::NewGuid().ToString('N'))
     $belowFloor = New-ClaimingWrapper $bin $fixture.TmuxPath '3.3a' $realRaw $attachLog
     $workers = @(1..2 | ForEach-Object -ThrottleLimit 2 -Parallel {
-        Import-Module (Join-Path $using:ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+        Import-Module (Join-Path $using:ModuleRoot "LibTmux/$using:moduleVersion/LibTmux.psd1")
         $endpoint = New-TmuxServer -SocketPath $using:fixture.SocketPath -TmuxBinaryPath $using:belowFloor
         $failures = @()
         $connection = $endpoint | Connect-TmuxControl -Target fixture -ErrorAction SilentlyContinue -ErrorVariable failures

@@ -3,7 +3,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Integration: installed cmdlets acquire real tmux objects through native pipelines.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 
 function Assert-True([bool] $Condition, [string] $Message) {
     if (-not $Condition) { throw $Message }

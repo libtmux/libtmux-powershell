@@ -4,9 +4,10 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # LIBTMUX_WRITE_CAPABILITIES=1 rewrites the manifest from the registry.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
-Import-Module (Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
+Import-Module (Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 
 function Assert-Capabilities([bool] $Condition, [string] $Message) {
     if (-not $Condition) { throw "Capabilities: $Message" }

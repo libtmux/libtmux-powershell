@@ -208,7 +208,8 @@ function Invoke-AttachmentPty {
         [string[]] $Modes
     )
 
-    Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+    $moduleVersion = (& "$PSScriptRoot/../../eng/ReleaseVersion.ps1").ModuleVersion
+    Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $report = @{ status = 'RUNNING'; cases = [Collections.Generic.List[object]]::new()
         cleanupErrors = [Collections.Generic.List[string]]::new(); sentinelExited = $false }

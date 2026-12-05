@@ -6,8 +6,9 @@ param(
 # Integration: a fresh process owns and reaps a daemon created by the cmdlet.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 Add-Type -Path "$PSScriptRoot/support/OwnedDaemonReaper.cs"
 [LibTmux.Testing.OwnedDaemonReaper]::Enable()
 . "$PSScriptRoot/support/OwnedTmux.ps1"

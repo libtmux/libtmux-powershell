@@ -148,9 +148,10 @@ Import the staged manifests so an installed module cannot shadow the build:
 <!-- example: readme.install.import -->
 ```powershell
 $modules = $env:LIBTMUX_REVIEW_MODULE_ROOT
+$version = (& ./eng/ReleaseVersion.ps1).ModuleVersion
 Import-Module -Name @(
-    "$modules/LibTmux/0.1.0/LibTmux.psd1",
-    "$modules/LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1"
+    "$modules/LibTmux/$version/LibTmux.psd1",
+    "$modules/LibTmux.Workspace/$version/LibTmux.Workspace.psd1"
 ) -ErrorAction Stop
 ```
 

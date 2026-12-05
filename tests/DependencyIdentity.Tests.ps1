@@ -7,7 +7,8 @@ param(
 # Each identity needs a fresh process because assemblies cannot be unloaded.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$module = Join-Path (Resolve-Path -LiteralPath $ModuleRoot).Path 'LibTmux/0.1.0'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$module = Join-Path (Resolve-Path -LiteralPath $ModuleRoot).Path "LibTmux/$moduleVersion"
 $path = Join-Path $module 'lib/Microsoft.Extensions.Logging.Abstractions.dll'
 $expected = [Reflection.AssemblyName]::GetAssemblyName($path)
 $preloadedName = [Reflection.AssemblyName]::new($expected.Name)

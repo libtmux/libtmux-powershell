@@ -14,9 +14,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../../eng/ReleaseVersion.ps1").ModuleVersion
 # The owner's tmux pane hands this process its own TMUX; the attachment is to the borrowed daemon.
 foreach ($name in @('TMUX', 'TMUX_PANE')) { [Environment]::SetEnvironmentVariable($name, $null) }
-$module = Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1'
+$module = Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1"
 Import-Module $module
 $server = LibTmux\New-TmuxServer -SocketPath $Socket -TmuxBinaryPath $Binary
 $session = $server.GetSessionAsync([LibTmux.SessionId]::Parse($SessionId)).GetAwaiter().GetResult()
@@ -38,7 +39,7 @@ function Get-TerminalState {
 $report.terminalBefore = Get-TerminalState
 try {
     if ($Mode -ceq 'Detach') {
-        Import-Module (Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+        Import-Module (Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
         $workspace = LibTmux.Workspace\Import-TmuxWorkspace -Yaml @'
 session_name: fixture
 windows:

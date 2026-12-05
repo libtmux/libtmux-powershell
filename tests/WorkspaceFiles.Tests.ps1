@@ -5,7 +5,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$workspaceModule = Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$workspaceModule = Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1"
 Import-Module $workspaceModule
 
 function Assert-WorkspaceFile([bool] $Condition, [string] $Message) {

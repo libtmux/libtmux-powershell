@@ -3,8 +3,9 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: placement changes require an owned tmux server.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 
 function Assert-Placement([bool] $Condition, [string] $Message) {

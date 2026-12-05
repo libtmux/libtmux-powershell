@@ -5,10 +5,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $root = (Resolve-Path $ModuleRoot).Path
 $corpusFixtures = (Resolve-Path $CorpusFixtureRoot).Path
-Import-Module (Join-Path $root 'LibTmux/0.1.0/LibTmux.psd1')
-Import-Module (Join-Path $root 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+Import-Module (Join-Path $root "LibTmux/$moduleVersion/LibTmux.psd1")
+Import-Module (Join-Path $root "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 . "$PSScriptRoot/support/TmuxFeatures.ps1"
 

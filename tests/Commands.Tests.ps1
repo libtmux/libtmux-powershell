@@ -3,7 +3,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: typed argv, chains and native control clients need owned tmux.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$module = Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux/0.1.0/LibTmux.psd1'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$module = Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux/$moduleVersion/LibTmux.psd1"
 Import-Module $module
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 . "$PSScriptRoot/support/InputReceiver.ps1"

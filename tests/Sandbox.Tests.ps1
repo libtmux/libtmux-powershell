@@ -9,6 +9,7 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # and waits would otherwise add up.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 . "$PSScriptRoot/support/Sandbox.ps1"
 . "$PSScriptRoot/support/RecordingTmux.ps1"
 Assert-TestSandbox
@@ -454,7 +455,7 @@ try {
     # A bare handle reaches tmux through the sandbox only. Which flag it passes is the
     # business of tests/Socket.Tests.ps1, so the check allows any route that stays inside.
     $record = Join-Path $scratch 'library.record'
-    Import-Module (Join-Path (Resolve-Path -LiteralPath $ModuleRoot).Path 'LibTmux/0.1.0/LibTmux.psd1')
+    Import-Module (Join-Path (Resolve-Path -LiteralPath $ModuleRoot).Path "LibTmux/$moduleVersion/LibTmux.psd1")
     $env:LIBTMUX_CONTROL_TRANSPORT = '0'
     $env:LIBTMUX_TEST_RECORD = $record
     try {

@@ -4,10 +4,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$workspace = Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$workspace = Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion"
 $metadataPath = Join-Path $workspace 'dependencies.json'
 $original = [IO.File]::ReadAllText($metadataPath)
-$corePath = Join-Path $ModuleRoot 'LibTmux/0.1.0/lib/LibTmux.dll'
+$corePath = Join-Path $ModuleRoot "LibTmux/$moduleVersion/lib/LibTmux.dll"
 $coreBytes = [IO.File]::ReadAllBytes($corePath)
 try {
     $metadata = $original | ConvertFrom-Json

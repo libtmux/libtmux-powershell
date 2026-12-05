@@ -6,20 +6,25 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 # A bare handle reads its socket from the environment; enter before the snapshot below.
 . "$PSScriptRoot/support/Sandbox.ps1"
 $null = Enter-TestSandbox
-$core = Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1'
-$workspace = Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1'
+$core = Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1"
+$workspace = Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1"
 if (!(Test-Path $core)) { throw 'Core module artifact is missing.' }
 if (!(Test-Path $workspace)) { throw 'Workspace module artifact is missing.' }
 foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
-    $license = Join-Path $ModuleRoot "$name/0.1.0/LICENSE"
+    $binary = Join-Path $ModuleRoot "$name/$moduleVersion/$name.PowerShell.dll"
+    if ([Reflection.AssemblyName]::GetAssemblyName($binary).Version.ToString(3) -cne $moduleVersion) {
+        throw "$name ships a cmdlet assembly from a different module version."
+    }
+    $license = Join-Path $ModuleRoot "$name/$moduleVersion/LICENSE"
     if (!(Test-Path -LiteralPath $license -PathType Leaf) -or
         (Get-FileHash -LiteralPath $license).Hash -cne (Get-FileHash -LiteralPath "$PSScriptRoot/../LICENSE").Hash) {
         throw "The $name package does not contain this repository's MIT license."
     }
-    $changelog = Join-Path $ModuleRoot "$name/0.1.0/CHANGELOG.md"
+    $changelog = Join-Path $ModuleRoot "$name/$moduleVersion/CHANGELOG.md"
     if (!(Test-Path -LiteralPath $changelog -PathType Leaf) -or
         (Get-FileHash -LiteralPath $changelog).Hash -cne (Get-FileHash -LiteralPath "$PSScriptRoot/../module/$name/CHANGELOG.md").Hash) {
         throw "The $name package does not contain its own changelog."

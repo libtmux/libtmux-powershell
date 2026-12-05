@@ -3,6 +3,7 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: run the README blocks in order on one private named socket.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $root = Split-Path $PSScriptRoot
 $readme = [IO.File]::ReadAllText("$root/README.md")
 $moduleRootPath = (Resolve-Path -LiteralPath $ModuleRoot).Path
@@ -51,15 +52,16 @@ function Invoke-QuickStart([string] $InstalledModules) {
     $null = $start.Environment.Remove('TMUX')
     $null = $start.Environment.Remove('TMUX_PANE')
     $command = @'
+$moduleVersion = (& ./eng/ReleaseVersion.ps1).ModuleVersion
 $firstRoot = ($env:PSModulePath -split [IO.Path]::PathSeparator)[0]
 if (!(Test-Path -LiteralPath (Join-Path $firstRoot 'LibTmux/99.0.0/LibTmux.psd1'))) {
     throw 'The quick-start test must put its shadow module first for name resolution.'
 }
-Import-Module "$env:LIBTMUX_README_MODULE_ROOT/LibTmux/0.1.0/LibTmux.psd1" -ErrorAction Stop
+Import-Module "$env:LIBTMUX_README_MODULE_ROOT/LibTmux/$moduleVersion/LibTmux.psd1" -ErrorAction Stop
 $session = & ./examples/QuickStart.ps1
 if ($session -isnot [LibTmux.Session]) { throw 'QuickStart did not return a native Session.' }
 $loaded = @(Get-Module LibTmux)
-if ($loaded.Count -ne 1 -or $loaded[0].ModuleBase -cne "$env:LIBTMUX_README_MODULE_ROOT/LibTmux/0.1.0") {
+if ($loaded.Count -ne 1 -or $loaded[0].ModuleBase -cne "$env:LIBTMUX_README_MODULE_ROOT/LibTmux/$moduleVersion") {
     throw 'QuickStart imported a different LibTmux module.'
 }
 $windows = @($session.Windows | ForEach-Object {
@@ -112,7 +114,7 @@ try {
 foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
     $loaded = @(Get-Module -Name $name)
     Assert-Readme ($loaded.Count -eq 1 -and
-        $loaded[0].ModuleBase -ceq (Join-Path $moduleRootPath "$name/0.1.0")) "the README imported another $name module"
+        $loaded[0].ModuleBase -ceq (Join-Path $moduleRootPath "$name/$moduleVersion")) "the README imported another $name module"
 }
 $commands = @(Get-Command -Module LibTmux -CommandType Cmdlet)
 $help = Get-Help LibTmux\New-TmuxSession -Examples

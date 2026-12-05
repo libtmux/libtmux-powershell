@@ -20,10 +20,11 @@ param(
 # started together and read back in order.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
 
 if ($Child) {
-    Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+    Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
     $options = @{ TmuxBinaryPath = $env:LIBTMUX_TEST_TMUX }
     if ($PSBoundParameters.ContainsKey('SocketName')) { $options['SocketName'] = $SocketName }
     if ($PSBoundParameters.ContainsKey('SocketPath')) { $options['SocketPath'] = $SocketPath }
@@ -31,7 +32,7 @@ if ($Child) {
     if ($Late) { $env:LIBTMUX_SOCKET_PATH = '/late/socket'; $env:LIBTMUX_SOCKET = 'late' }
     try {
         if ($Workspace) {
-            Import-Module (Join-Path $ModuleRoot 'LibTmux.Workspace/0.1.0/LibTmux.Workspace.psd1')
+            Import-Module (Join-Path $ModuleRoot "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
             $yaml = "session_name: probe`nwindows:`n  - window_name: w`n    panes:`n      - echo hi`n"
             $null = LibTmux.Workspace\Import-TmuxWorkspace -Yaml $yaml |
                 LibTmux.Workspace\Get-TmuxWorkspacePlan -Server $server -ErrorAction Stop

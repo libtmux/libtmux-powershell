@@ -6,8 +6,9 @@ param(
 # Native is integration: a dispatched tmux wait proves client cleanup on stop.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $ModuleRoot = (Resolve-Path $ModuleRoot).Path
-Import-Module (Join-Path $ModuleRoot 'LibTmux/0.1.0/LibTmux.psd1')
+Import-Module (Join-Path $ModuleRoot "LibTmux/$moduleVersion/LibTmux.psd1")
 $references = @(
     [LibTmux.PowerShell.TmuxCmdlet].Assembly.Location
     [LibTmux.Server].Assembly.Location

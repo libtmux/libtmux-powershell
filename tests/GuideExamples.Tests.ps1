@@ -9,6 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $root = Split-Path $PSScriptRoot
 
 # The root README, each package README and the guides carry executable fences.
@@ -25,7 +26,7 @@ function Get-GuideAdmissionContext {
         @(Get-ChildItem "$root/examples" -Filter '*.ps1' -Recurse) +
         @(Get-ChildItem "$PSScriptRoot/support" -File) + @(
             foreach ($module in @('LibTmux', 'LibTmux.Workspace')) {
-                Get-ChildItem (Join-Path $ModuleRoot "$module/0.1.0") -File -Recurse
+                Get-ChildItem (Join-Path $ModuleRoot "$module/$moduleVersion") -File -Recurse
             }
         )
     $hashes = @($files | Sort-Object FullName | ForEach-Object {
@@ -183,7 +184,7 @@ $assertions = @{
                 foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
                     $loaded = @(Get-Module -Name $name)
                     Assert-Guide ($loaded.Count -eq 1 -and
-                        $loaded[0].ModuleBase -ceq (Join-Path $ModuleRoot "$name/0.1.0")) 'README exact staged module import'
+                        $loaded[0].ModuleBase -ceq (Join-Path $ModuleRoot "$name/$moduleVersion")) 'README exact staged module import'
                 }
             } finally { $env:LIBTMUX_REVIEW_MODULE_ROOT = $o.Context.PriorReviewModuleRoot }
         } }
@@ -1045,7 +1046,7 @@ if (!$RunExamples) { return }
 if (!$ModuleRoot) { throw '-ModuleRoot is required with -RunExamples.' }
 $ModuleRoot = (Resolve-Path -LiteralPath $ModuleRoot).Path
 foreach ($module in @('LibTmux', 'LibTmux.Workspace')) {
-    Import-Module (Join-Path $ModuleRoot "$module/0.1.0/$module.psd1")
+    Import-Module (Join-Path $ModuleRoot "$module/$moduleVersion/$module.psd1")
 }
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 . "$PSScriptRoot/support/TmuxFeatures.ps1"

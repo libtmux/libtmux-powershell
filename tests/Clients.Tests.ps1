@@ -3,7 +3,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Outer integration: client observations require a live owned control client.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux/0.1.0/LibTmux.psd1')
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux/$moduleVersion/LibTmux.psd1")
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 . "$PSScriptRoot/support/TmuxFeatures.ps1"
 

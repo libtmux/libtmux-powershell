@@ -3,7 +3,8 @@ param([Parameter(Mandatory)] [string] $ModuleRoot)
 # Installed integration: selection uses captured native data and mutation sentinels on one owned server.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$module = Join-Path (Resolve-Path $ModuleRoot).Path 'LibTmux/0.1.0/LibTmux.psd1'
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+$module = Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux/$moduleVersion/LibTmux.psd1"
 Import-Module $module
 . "$PSScriptRoot/support/OwnedTmux.ps1"
 
