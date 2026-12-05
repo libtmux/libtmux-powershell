@@ -1,0 +1,54 @@
+name: powershell published dependency packages
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  package:
+    name: published dependency packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Install official PowerShell 7.4.20 for packaging
+        run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version 7.4.20
+
+      - name: Restore locked dependencies
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File eng/Build.ps1
+          -Restore
+          -PackageCache "${RUNNER_TEMP}/port-nuget-cache"
+
+      - name: Pack the modules
+        env:
+          PSModulePath: ${{ github.workspace }}/build/Modules
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File eng/Package.ps1
+          -DestinationPath "${RUNNER_TEMP}/port-package"
+
+      - name: Record the core dependency versions
+        run: >-
+          cp build/Modules/LibTmux/0.1.0/dependencies.json
+          "${RUNNER_TEMP}/port-package/core-dependencies.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-trial-package
+          path: ${{ runner.temp }}/port-package/
+          if-no-files-found: error
+          retention-days: 7

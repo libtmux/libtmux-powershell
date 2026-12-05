@@ -17,6 +17,21 @@ function Test-PollingExpected {
     $release -lt $floor -or ($release -eq $floor -and $banner -match ' next-|-rc')
 }
 
+# tmux reads a pane directory from the kernel, so it reports the physical path
+# even when the test reached the directory through a symlink such as /tmp.
+function Resolve-PhysicalDirectory([string] $Path) {
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    $root = [IO.Path]::GetPathRoot($fullPath)
+    $resolved = $root
+    foreach ($segment in [IO.Path]::GetRelativePath($root, $fullPath).Split(
+        [IO.Path]::DirectorySeparatorChar, [StringSplitOptions]::RemoveEmptyEntries)) {
+        $candidate = [IO.Path]::Combine($resolved, $segment)
+        $target = [IO.DirectoryInfo]::new($candidate).ResolveLinkTarget($true)
+        $resolved = if ($target) { Resolve-PhysicalDirectory $target.FullName } else { $candidate }
+    }
+    $resolved
+}
+
 function New-OwnedTmuxStartInfo {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates only a local ProcessStartInfo value without starting a process.')]
     param($Fixture, [string[]] $Arguments)
@@ -139,7 +154,7 @@ function Get-OwnedTmuxReadinessDiagnostic {
 }
 
 function Test-OwnedTmuxSocketReady {
-    param($Fixture)
+    param($Fixture, [System.Threading.CancellationToken] $CancellationToken)
 
     if ($Fixture.ServerProcess.HasExited -or -not (Test-Path -LiteralPath $Fixture.SocketPath)) {
         return $false
@@ -147,7 +162,7 @@ function Test-OwnedTmuxSocketReady {
     try {
         # -N prevents a probe of this socket from starting another server.
         $result = Invoke-OwnedTmux $Fixture -Arguments @('-N', 'display-message', '-p', '#{pid}') `
-            -AllowFailure -WaitTimeout ([TimeSpan]::FromMilliseconds(250)) `
+            -AllowFailure -CancellationToken $CancellationToken -WaitTimeout ([TimeSpan]::FromMilliseconds(250)) `
             -KillWaitMilliseconds 100 -KillProcessOnly
     } catch [TimeoutException] {
         return $false
@@ -161,20 +176,58 @@ function Test-OwnedTmuxSocketReady {
     return $true
 }
 
+# A missed notification still allows an identity check on the explicitly owned socket.
+function Wait-OwnedTmuxSocketReady {
+    param(
+        $Fixture,
+        [System.Threading.Tasks.Task] $Signal,
+        [System.Threading.CancellationToken] $CancellationToken = [System.Threading.CancellationToken]::None,
+        [TimeSpan] $HangGuard = [TimeSpan]::FromSeconds(1)
+    )
+
+    $deadline = [System.Threading.CancellationTokenSource]::CreateLinkedTokenSource($CancellationToken)
+    try {
+        $deadline.CancelAfter($HangGuard)
+        $ready = [System.Threading.Tasks.Task]::WhenAny([System.Threading.Tasks.Task[]] @(
+            $Signal, $Fixture.ServerProcess.WaitForExitAsync($deadline.Token)))
+        $probeInterval = [TimeSpan]::FromMilliseconds(100)
+        while ($true) {
+            $deadline.Token.ThrowIfCancellationRequested()
+            try { $null = $ready.WaitAsync($probeInterval, $deadline.Token).GetAwaiter().GetResult() }
+            catch [TimeoutException] {}
+            if ($Fixture.ServerProcess.HasExited) { return }
+            if ($Signal.IsCompleted) { $null = $Signal.GetAwaiter().GetResult() }
+            elseif (-not (Test-Path -LiteralPath $Fixture.SocketPath)) { continue }
+
+            if (-not [LibTmux.Testing.SocketCreatedSignal]::WaitListening(
+                    $Fixture.SocketPath, $Fixture.ServerProcess, $deadline.Token)) { return }
+            if (Test-OwnedTmuxSocketReady $Fixture $deadline.Token) { return }
+            $null = [Threading.Tasks.Task]::Delay($probeInterval, $deadline.Token).GetAwaiter().GetResult()
+        }
+    } catch [OperationCanceledException] {
+        if ($CancellationToken.IsCancellationRequested -or -not $deadline.IsCancellationRequested) { throw }
+    } finally {
+        $deadline.Dispose()
+    }
+    throw [System.TimeoutException]::new('The owned tmux socket did not become ready.')
+}
+
 function New-OwnedTmuxFixture {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates only explicitly owned test resources; confirmation would prevent deterministic setup.')]
     [CmdletBinding()]
     param(
         [System.Threading.CancellationToken] $CancellationToken = [System.Threading.CancellationToken]::None,
         [string] $TmuxPath = (Get-Command tmux -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source,
-        [System.Threading.Tasks.Task] $SocketReadyTask
+        [System.Threading.Tasks.Task] $SocketReadyTask,
+        [TimeSpan] $SocketReadyTimeout = [TimeSpan]::FromSeconds(1)
     )
 
     Assert-TestSandbox
     if ($CancellationToken.IsCancellationRequested) {
         throw [System.OperationCanceledException]::new($CancellationToken)
     }
-    $directory = Join-Path '/tmp' ('libtmux-powershell-' + [Guid]::NewGuid().ToString('N'))
+    $root = if ($env:LIBTMUX_POWERSHELL_TEST_ROOT) { $env:LIBTMUX_POWERSHELL_TEST_ROOT } else { '/tmp' }
+    $directory = Join-Path $root ('libtmux-powershell-' + [Guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $directory -ErrorAction Stop
     $fixture = [pscustomobject]@{
         TmuxPath = $TmuxPath
@@ -206,26 +259,12 @@ function New-OwnedTmuxFixture {
         $null = $fixture.OwnedProcessIds.Add($fixture.ServerPid)
         $fixture.ServerOutput = $fixture.ServerProcess.StandardOutput.ReadToEndAsync()
         $fixture.ServerError = $fixture.ServerProcess.StandardError.ReadToEndAsync()
-        # Subscribe before startup so a fast socket creation cannot lose its signal.
         $socketSignal = if ($SocketReadyTask) { $SocketReadyTask } else { $signal.Ready }
-        $ready = [System.Threading.Tasks.Task]::WhenAny([System.Threading.Tasks.Task[]] @(
-            $socketSignal, $fixture.ServerProcess.WaitForExitAsync()))
         $setupStage = 'socket readiness'
-        try {
-            $null = $ready.WaitAsync([TimeSpan]::FromMilliseconds(100), $CancellationToken).GetAwaiter().GetResult()
-        } catch [TimeoutException] {
-            if (-not (Test-OwnedTmuxSocketReady $fixture)) {
-                try {
-                    $null = $ready.WaitAsync([TimeSpan]::FromMilliseconds(900), $CancellationToken).GetAwaiter().GetResult()
-                } catch [TimeoutException] {
-                    if (-not (Test-OwnedTmuxSocketReady $fixture)) { throw }
-                }
-            }
-        }
+        Wait-OwnedTmuxSocketReady $fixture $socketSignal $CancellationToken $SocketReadyTimeout
         if ($fixture.ServerProcess.HasExited) {
             throw "Owned tmux server exited before socket readiness ($($fixture.ServerProcess.ExitCode))."
         }
-        if ($socketSignal.IsCompleted) { $null = $socketSignal.GetAwaiter().GetResult() }
         if ($CancellationToken.IsCancellationRequested) {
             throw [System.OperationCanceledException]::new($CancellationToken)
         }

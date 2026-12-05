@@ -21,44 +21,7 @@ env:
 jobs:
   package:
     name: published dependency packages
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Install official PowerShell 7.4.20 for packaging
-        run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version 7.4.20
-
-      - name: Restore locked dependencies
-        run: >-
-          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File eng/Build.ps1
-          -Restore
-          -PackageCache "${RUNNER_TEMP}/port-nuget-cache"
-
-      - name: Pack the modules
-        env:
-          PSModulePath: ${{ github.workspace }}/build/Modules
-        run: >-
-          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File eng/Package.ps1
-          -DestinationPath "${RUNNER_TEMP}/port-package"
-
-      - name: Record the core dependency versions
-        run: >-
-          cp build/Modules/LibTmux/0.1.0/dependencies.json
-          "${RUNNER_TEMP}/port-package/core-dependencies.json"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: macos-trial-package
-          path: ${{ runner.temp }}/port-package/
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/package.yml
 
   matrix:
     needs: package
@@ -140,43 +103,17 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Verify the runner architecture
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
-        run: test "$(uname -m)" = "${EXPECTED_ARCH}"
-
-      - name: Install official PowerShell ${{ matrix.powershell }}
-        env:
-          POWERSHELL_VERSION: ${{ matrix.powershell }}
-          POWERSHELL_SHA256: ${{ matrix.powershell_sha256 }}
-          ASSET_ARCH: ${{ matrix.asset_arch }}
-        run: >-
-          pwsh -NoLogo -NoProfile
-          -File scripts/install-powershell/InstallPowerShell.ps1
-          -Version "${POWERSHELL_VERSION}"
-          -Platform "osx-${ASSET_ARCH}"
-          -Sha256 "${POWERSHELL_SHA256}"
-
-      - name: Verify the PowerShell architecture
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
-        run: test "$(lipo -archs "${RUNNER_TEMP}/powershell/pwsh")" = "${EXPECTED_ARCH}"
-
       - name: Verify the core checkout
         run: test "$(git -C core rev-parse HEAD)" = "${CORE_REVISION}"
 
-      - name: Build tmux ${{ matrix.tmux }} from its pinned source commit
-        id: tmux
-        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+      - uses: ./.github/actions/macos-toolchain
+        id: toolchain
         with:
-          version: ${{ matrix.tmux_commit || matrix.tmux }}
-          add-to-path: 'true'
-
-      - name: Verify the tmux architecture
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
-          TMUX_BINARY: ${{ steps.tmux.outputs.binary }}
-        run: test "$(lipo -archs "${TMUX_BINARY}")" = "${EXPECTED_ARCH}"
+          arch: ${{ matrix.arch }}
+          asset_arch: ${{ matrix.asset_arch }}
+          powershell: ${{ matrix.powershell }}
+          powershell_sha256: ${{ matrix.powershell_sha256 }}
+          tmux_commit: ${{ matrix.tmux_commit }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -188,7 +125,7 @@ jobs:
           CORE_VERSION: ${{ env.CORE_PACKAGE_VERSION }}
           TMUX_VERSION: ${{ matrix.tmux }}
           TMUX_SOURCE_COMMIT: ${{ matrix.tmux_commit }}
-          TMUX_SETUP: ${{ toJSON(steps.tmux.outputs) }}
+          TMUX_SETUP: ${{ steps.toolchain.outputs.provenance }}
           POWERSHELL_VERSION: ${{ matrix.powershell }}
           POWERSHELL_SHA256: ${{ matrix.powershell_sha256 }}
           EXPECTED_ARCH: ${{ matrix.arch }}

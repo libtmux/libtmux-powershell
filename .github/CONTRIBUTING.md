@@ -601,6 +601,8 @@ the [test sandbox](#test-sandbox), which takes the same variables, and
 Record the actual tmux version when behavior depends on it. A passing subset
 does not establish support for an entire version range.
 
+See [macOS CI](MACOS_CI.md) for host differences that affect tests.
+
 The supported matrix starts at tmux 3.3a. The version check suite also runs on
 releases below it, where it asserts refusal with no effects. Run it against
 the tmux first on `PATH`:
