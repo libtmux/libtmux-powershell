@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Optional annotated release tag at the commit being released
+        description: Annotated release tag (required with validation_artifact_id)
+        required: false
+        type: string
+        default: ''
+      validation_artifact_id:
+        description: Artifact ID of the archived packages from a successful full Gallery validation
         required: false
         type: string
         default: ''
@@ -23,21 +28,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A release proves the whole table itself. It calls the CI workflow at full
-  # scope, so the packages it publishes are the ones that run tested, and no
-  # earlier run has to be found and passed in. ReleaseArtifacts.ps1 reads the
-  # jobs of this run by the name of this job, so do not rename it.
+  # The provenance receipt identifies called jobs by their "ci / " prefix.
   ci:
-    if: github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master'
+    if: github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master' && inputs.validation_artifact_id == ''
     uses: ./.github/workflows/ci.yml
     with:
       scope: full
 
   gallery:
     needs: ci
-    if: github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master'
+    if: >-
+      !cancelled() && github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master' &&
+      ((inputs.validation_artifact_id == '' && needs.ci.result == 'success') ||
+      (inputs.validation_artifact_id != '' && needs.ci.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      VALIDATION_ARTIFACT_ID: ${{ inputs.validation_artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,20 +55,17 @@ jobs:
 
       - name: Resolve the tested package source
         id: source
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: >-
-          pwsh -NoLogo -NoProfile
-          -File scripts/release-source/ReleaseSource.ps1
-          -Tag "${RELEASE_TAG}"
-          -Commit "${GITHUB_SHA}"
-          -GithubOutput "${GITHUB_OUTPUT}"
+        shell: pwsh
+        run: |
+          $selection = if ($env:VALIDATION_ARTIFACT_ID) { @{ FromTag = $true } } else { @{ Commit = $env:GITHUB_SHA } }
+          ./scripts/release-source/ReleaseSource.ps1 @selection -Tag $env:RELEASE_TAG -GithubOutput $env:GITHUB_OUTPUT
 
       - name: Install official PowerShell 7.4.20
         run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version 7.4.20
 
       - name: Verify the source, Linux gates and package artifact
         id: provenance
+        if: inputs.validation_artifact_id == ''
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ github.run_id }}
@@ -72,12 +77,35 @@ jobs:
             -Output "${RUNNER_TEMP}/release-packages/release-provenance.json" \
             -GithubOutput "${GITHUB_OUTPUT}"
 
+      - name: Select the retained validation artifact
+        id: retained
+        if: inputs.validation_artifact_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File scripts/release-artifacts/ReleaseArtifacts.ps1 \
+            -ValidationArtifactId "${VALIDATION_ARTIFACT_ID}" -SourceCommit "${SOURCE_COMMIT}" \
+            -GithubOutput "${GITHUB_OUTPUT}"
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ steps.provenance.outputs.artifact_id }}
+          artifact-ids: ${{ steps.retained.outputs.artifact_id || steps.provenance.outputs.artifact_id }}
+          run-id: ${{ steps.retained.outputs.run_id || github.run_id }}
+          github-token: ${{ inputs.validation_artifact_id && github.token || '' }}
           path: ${{ runner.temp }}/release-packages
           merge-multiple: true
           digest-mismatch: error
+
+      - name: Verify the retained validation receipt
+        if: inputs.validation_artifact_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File scripts/release-artifacts/ReleaseArtifacts.ps1 \
+            -ValidationArtifactId "${VALIDATION_ARTIFACT_ID}" -SourceCommit "${SOURCE_COMMIT}" \
+            -PackageRoot "${RUNNER_TEMP}/release-packages"
 
       - name: Validate the preserved package archives without uploading
         env:
@@ -85,7 +113,7 @@ jobs:
         run: |
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File eng/Publish.ps1 \
             -PackageRoot "${RUNNER_TEMP}/release-packages" \
-            -SourceCommit "${SOURCE_COMMIT}"
+            -SourceCommit "${SOURCE_COMMIT}" -ReleaseTag "${RELEASE_TAG}"
 
       - name: Publish core, then workspace
         if: inputs.publish
@@ -95,7 +123,7 @@ jobs:
         run: |
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File eng/Publish.ps1 \
             -PackageRoot "${RUNNER_TEMP}/release-packages" \
-            -SourceCommit "${SOURCE_COMMIT}" \
+            -SourceCommit "${SOURCE_COMMIT}" -ReleaseTag "${RELEASE_TAG}" \
             -Publish
 
       - name: Preserve release receipts and package archives
