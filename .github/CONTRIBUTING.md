@@ -60,7 +60,7 @@ on Linux or macOS with mise, add
 [libtmux/mise-tmux](https://github.com/libtmux/mise-tmux) (`v0.1.0`):
 
 ```console
-$ mise plugins install tmux https://github.com/libtmux/mise-tmux
+$ mise plugins install tmux 'https://github.com/libtmux/mise-tmux#v0.1.0'
 ```
 
 ```console
