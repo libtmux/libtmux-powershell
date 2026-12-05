@@ -84,23 +84,23 @@ public sealed class SocketCreatedSignal : IDisposable
 
     public int ErrorEvents => Volatile.Read(ref errorEvents);
 
-    // bind() creates the socket just before listen() accepts connections, and
-    // nothing reports listen(), so yield across that window. A refused connect
-    // after the server exits or stays unbound is a failure, not a retry.
-    public static bool WaitListening(string path, Process server)
+    // bind() creates the socket before listen() accepts connections. Retry
+    // refused connections during that gap inside the fixture's deadline.
+    public static bool WaitListening(string path, Process server, CancellationToken cancellationToken)
     {
-        for (int attempt = 0; attempt < 1000; attempt++)
+        UnixDomainSocketEndPoint endpoint = new(path);
+        while (!server.HasExited)
         {
-            if (server.HasExited) return false;
+            cancellationToken.ThrowIfCancellationRequested();
             using Socket probe = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try
             {
-                probe.Connect(new UnixDomainSocketEndPoint(path));
+                probe.ConnectAsync(endpoint, cancellationToken).AsTask().GetAwaiter().GetResult();
                 return true;
             }
             catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionRefused)
             {
-                Thread.Yield();
+                _ = cancellationToken.WaitHandle.WaitOne(1);
             }
         }
         return false;

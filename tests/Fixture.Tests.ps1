@@ -276,16 +276,47 @@ foreach ($badExecutable in @($falseCommand, '/nonexistent-libtmux-powershell')) 
 $watchDirectory = Join-Path '/tmp' ('libtmux-powershell-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $watchDirectory
 $watch = [LibTmux.Testing.SocketCreatedSignal]::new($watchDirectory)
+$boundSocket = Join-Path $watchDirectory 'socket'
 $bound = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,
     [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified)
 try {
-    $bound.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new((Join-Path $watchDirectory 'socket')))
+    $bound.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new($boundSocket))
     Assert-True ($watch.Ready.Wait(1000) -and $watch.CreatedEvents -eq 1) 'The socket watch did not report a bound Unix socket.'
+    $deadline = [System.Threading.CancellationTokenSource]::new(50)
+    $alive = [System.Diagnostics.Process]::GetCurrentProcess()
+    try {
+        $cancelled = $false
+        try { $null = [LibTmux.Testing.SocketCreatedSignal]::WaitListening($boundSocket, $alive, $deadline.Token) }
+        catch [OperationCanceledException] { $cancelled = $true }
+        Assert-True $cancelled 'A bound socket that never listens must honor the readiness deadline.'
+    } finally {
+        $alive.Dispose()
+        $deadline.Dispose()
+    }
 } finally {
     $bound.Dispose()
     $watch.Dispose()
     Remove-Item -LiteralPath $watchDirectory -Recurse -Force
 }
+
+# A real owned socket must become usable even if its watcher misses creation.
+$missedSignal = [System.Threading.Tasks.TaskCompletionSource[bool]]::new()
+$missedFixture = New-OwnedTmuxFixture -SocketReadyTask $missedSignal.Task
+try {
+    $identity = Invoke-OwnedTmux $missedFixture -Arguments @('-N', 'display-message', '-p', '#{pid}')
+    Assert-True ([int] $identity.StdOut.Trim() -eq $missedFixture.ServerPid) `
+        'A silent socket watcher did not retain the owned daemon identity.'
+    $wrongOwner = $missedFixture.PSObject.Copy()
+    $wrongOwner.ServerPid = $PID
+    $wrongOwnerFailure = $null
+    try { Wait-OwnedTmuxSocketReady $wrongOwner $missedSignal.Task }
+    catch { $wrongOwnerFailure = $_.Exception.Message }
+    Assert-True ($wrongOwnerFailure -ceq 'The socket did not identify the owned foreground tmux process.') `
+        'A listening socket with a different daemon PID was accepted.'
+} finally {
+    Remove-OwnedTmuxFixture $missedFixture
+}
+Assert-CleanedUp $missedFixture
 
 # Integration: a live owned daemon without a socket must retain timeout diagnostics.
 $fakeDirectory = Join-Path '/tmp' ('libtmux-powershell-' + [Guid]::NewGuid().ToString('N'))
