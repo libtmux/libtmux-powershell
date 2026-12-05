@@ -21,6 +21,11 @@ foreach ($name in $names) {
     if ($manifest.ModuleVersion -cne $moduleVersion -or $label -cne $prerelease) {
         throw 'The staged manifest does not identify the approved release.'
     }
+    $binary = Join-Path $root "build/Modules/$name/$moduleVersion/$name.PowerShell.dll"
+    $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($binary).ProductVersion
+    if (!$productVersion -or !$productVersion.EndsWith("+$sourceCommit", [StringComparison]::Ordinal)) {
+        throw "$name was built from a different commit. Run eng/Build.ps1 before packaging."
+    }
 }
 
 function Set-WorkspacePackageDependency([string] $Path) {

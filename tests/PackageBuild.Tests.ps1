@@ -18,6 +18,20 @@ try {
     }
     if ((Get-FileHash -LiteralPath $older).Hash -cne $priorHash) { throw 'Packaging changed an older archive.' }
     'PASS package evidence in a reused destination'
+
+    & {
+        # The checkout advanced after staging. The DLLs still carry their original Git revision.
+        function git { '0000000000000000000000000000000000000000' }
+        $other = Join-Path $destination 'another-commit'
+        try { & "$root/eng/Package.ps1" -DestinationPath $other }
+        catch {
+            if ($_.Exception.Message -notlike '*was built from a different commit*') { throw }
+            if (Test-Path -LiteralPath $other) { throw 'Packing stale assemblies created release output.' }
+            return
+        }
+        throw 'Package evidence accepted a different source commit from the staged assembly.'
+    }
+    'PASS stale assembly source refused'
 } finally {
     $env:PSModulePath = $priorModules
     Remove-Item -LiteralPath $destination -Recurse -Force
