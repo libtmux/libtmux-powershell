@@ -55,6 +55,18 @@ Install the pinned tools with mise from the repository root:
 $ mise install
 ```
 
+To install local tmux matrix versions (`3.0a` onward, `preview`, or git refs)
+on Linux or macOS with mise, add
+[libtmux/mise-tmux](https://github.com/libtmux/mise-tmux) (`v0.1.0`):
+
+```console
+$ mise plugins install tmux 'https://github.com/libtmux/mise-tmux#v0.1.0'
+```
+
+```console
+$ mise install tmux@3.3a tmux@3.8
+```
+
 Both modules consume published .NET 0.1.2 packages, pinned in
 [Directory.Packages.props](../Directory.Packages.props). Restore uses NuGet.org,
 the optional `build/nuget` feed, and an isolated `build/packages` cache.
@@ -411,8 +423,9 @@ $ pwsh -NoLogo -NoProfile -File scripts/plan-matrix/tests/PlanMatrix.Tests.ps1
 ```
 
 CI runs the shared actions of
-[libtmux/.github](https://github.com/libtmux/.github) for `apt-get`, the tmux
-build and the example-width check, each pinned to a full commit SHA. A change
+[libtmux/.github](https://github.com/libtmux/.github) for `apt-get` and the
+example-width check, plus [libtmux/setup-tmux](https://github.com/libtmux/setup-tmux)
+(`v0.1.0`) for tmux installations, each pinned to a full commit SHA. A change
 to one of them lands there, and a workflow here moves its pin to take it.
 
 ## Running CI against any tmux
@@ -440,9 +453,8 @@ $ gh workflow run ci.yml \
 [github.com/tmux/tmux](https://github.com/tmux/tmux), separated by commas, and
 needs `scope=custom`. A name in the manifest keeps its pinned commit and build
 path. Any other ref is resolved to a commit, cached by that commit, and built
-from source, by the shared
-[build-tmux](https://github.com/libtmux/.github/blob/bd3bae79572512da032287202d74c8da03b5967b/actions/build-tmux/README.md)
-action. Its README says how to run the same build locally.
+from source by [libtmux/setup-tmux](https://github.com/libtmux/setup-tmux)
+(`v0.1.0`). Its README documents all inputs and caching details.
 `pwsh` takes versions listed in the manifest, because each needs an archive
 hash, and an empty value runs both. The Linux jobs have no macOS option; the
 [macOS trial](workflows/macos-trial.yml) is a separate advisory workflow.
