@@ -12,7 +12,10 @@ each changelog.
 
 ## 0.1.2 - Unreleased
 
-No entries yet.
+### Packaging
+
+- Publish both Gallery modules from a tagged validation's retained archives
+  after `master` advances. Retries use the same tested package bytes. (#136)
 
 ## 0.1.1 - 2026-12-05
 
