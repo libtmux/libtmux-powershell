@@ -270,15 +270,23 @@ $exact = '/tmp/lt-ps-' + [Guid]::NewGuid().ToString('N').Substring(0, 29)
 $unprefixed = Join-Path $scratch 'not-a-sandbox'
 $prefixed = Join-Path $scratch 'lt-ps-00000000'
 $staleTree = Join-Path $scratch 'sockets'
+$access = Join-Path $scratch 'access'
 $null = New-Item -ItemType Directory -Path $loose, $setgidParent, $readOnly, $exact, $unprefixed, $prefixed, `
-    (Join-Path $staleTree 'deep/er'), (Join-Path $staleTree 'outside'), (Join-Path $staleTree 'viewed') -Force
+    $access, (Join-Path $staleTree 'deep/er'), (Join-Path $staleTree 'outside'), (Join-Path $staleTree 'viewed') -Force
 foreach ($owned in @($exact, $unprefixed, $prefixed)) { [IO.File]::SetUnixFileMode($owned, $ownerOnly) }
 Set-Content -LiteralPath (Join-Path $unprefixed 'marker') -Value ''
 [IO.File]::SetUnixFileMode($loose, [IO.UnixFileMode] 511)
-[IO.File]::SetUnixFileMode($setgidParent, [IO.UnixFileMode] 1472)
 [IO.File]::SetUnixFileMode($readOnly, [IO.UnixFileMode] 320)
 
 try {
+    # macOS mkdir inherits its parent's group. Use the effective group for setgid.
+    $effectiveGroup = & id -g 2>$null
+    Assert-Canary ($LASTEXITCODE -eq 0 -and $effectiveGroup -cmatch '^[0-9]+$') 'could not read the effective group.'
+    $null = & chgrp $effectiveGroup $setgidParent $access 2>$null
+    Assert-Canary ($LASTEXITCODE -eq 0) 'could not assign the effective group to the setgid fixtures.'
+    [IO.File]::SetUnixFileMode($setgidParent, [IO.UnixFileMode] 1472)
+    Assert-Canary ([IO.File]::GetUnixFileMode($setgidParent) -eq [IO.UnixFileMode] 1472) 'the TMPDIR fixture did not retain its setgid mode.'
+
     $runs = @{}
     $runs.Enter = Start-SandboxChild 'Enter' (Join-Path $scratch 'enter.record')
     $runs.Leak = Start-SandboxChild 'Leak' (Join-Path $scratch 'leak.record')
@@ -361,7 +369,6 @@ try {
     # one is not: a directory others can enter, one another user owns, a link, or nothing.
     # The setgid bit alone is no reason to refuse, and group or other bits still are.
     Assert-Canary (([int] [IO.File]::GetUnixFileMode($directory) -band 511) -eq 448) 'the sandbox directory is not owner-only.'
-    $access = Join-Path $scratch 'access'
     $private = Join-Path $access 'private'
     $open = Join-Path $access 'open'
     $setgid = Join-Path $access 'setgid'
