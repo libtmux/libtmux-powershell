@@ -34,7 +34,7 @@ function Get-HelpExampleAssertion {
     $cleanupLifecycle = {
         param($Context)
         foreach ($key in $Context.LifecycleEnvironment.Keys) {
-            [Environment]::SetEnvironmentVariable($key, $Context.LifecycleEnvironment[$key])
+            [Environment]::SetEnvironmentVariable($key, ($Context.LifecycleEnvironment[$key] ?? [NullString]::Value))
         }
     }
 

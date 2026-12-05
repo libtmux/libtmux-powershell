@@ -46,7 +46,8 @@ try {
     $env:LIBTMUX_LIFECYCLE_VALUE = 'host original'
     $env:LIBTMUX_LIFECYCLE_REMOVED = 'inherited removal candidate'
     $env:LIBTMUX_LIFECYCLE_INHERITED = 'inherited at construction'
-    [Environment]::SetEnvironmentVariable('LIBTMUX_LIFECYCLE_LATER', $null)
+    # A bare $null binds as an empty string for this .NET parameter.
+    [Environment]::SetEnvironmentVariable('LIBTMUX_LIFECYCLE_LATER', [NullString]::Value)
     $server = New-TmuxServer -ChildEnvironment $overrides
     Assert-EndpointLive ($env:LIBTMUX_LIFECYCLE_VALUE -ceq 'host original') 'constructor mutated the host'
     $overrides.LIBTMUX_LIFECYCLE_VALUE = 'mutated caller map'
@@ -145,7 +146,9 @@ try {
     $bodyError = $_
     throw
 } finally {
-    foreach ($key in $keys) { [Environment]::SetEnvironmentVariable($key, $prior[$key]) }
+    foreach ($key in $keys) {
+        [Environment]::SetEnvironmentVariable($key, ($prior[$key] ?? [NullString]::Value))
+    }
     $cleanupErrors = [Collections.Generic.List[Exception]]::new()
     foreach ($owned in @($fixture, $other, $defaultFixture)) {
         if ($owned) {
