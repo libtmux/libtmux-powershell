@@ -1,6 +1,6 @@
 @{
     RootModule = 'LibTmux.psm1'
-    ModuleVersion = '0.1.0'
+    ModuleVersion = '0.1.1'
     GUID = '769d8b5e-807e-43c7-9c89-d6c9c6e32fbf'
     Author = 'libtmux contributors'
     Description = 'Native PowerShell automation over the LibTmux .NET core.'
@@ -39,6 +39,11 @@
             ReleaseNotes = @'
 Requires tmux 3.3a or newer. Optional features that a tmux release
 mishandles are refused before the requested operation is sent.
+
+Rename sessions and windows, or stop the server with Stop-TmuxServer.
+On tmux 3.3a, use a different socket for an immediate restart.
+To select a named socket, use LIBTMUX_SOCKET in place of LIBTMUX_SOCKET_NAME.
+Without an override, tmux selects the server.
 
 Built on libtmux for .NET 0.1.2.
 The API is not settled: pin an exact version.

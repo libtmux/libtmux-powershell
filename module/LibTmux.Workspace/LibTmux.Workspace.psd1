@@ -1,12 +1,12 @@
 @{
     RootModule = 'LibTmux.Workspace.psm1'
-    ModuleVersion = '0.1.0'
+    ModuleVersion = '0.1.1'
     GUID = '56caa6c5-aab3-40d8-b5ad-289bd79780ab'
     Author = 'libtmux contributors'
     Description = 'Workspace declarations and automation over LibTmux.'
     PowerShellVersion = '7.4'
     CompatiblePSEditions = @('Core')
-    RequiredModules = @(@{ ModuleName = 'LibTmux'; RequiredVersion = '0.1.0' })
+    RequiredModules = @(@{ ModuleName = 'LibTmux'; RequiredVersion = '0.1.1' })
     FormatsToProcess = @('LibTmux.Workspace.Format.ps1xml')
     FunctionsToExport = @()
     CmdletsToExport = @(
