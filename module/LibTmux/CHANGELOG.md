@@ -7,7 +7,11 @@ here. Changes that span both modules, such as documentation, development and
 packaging, are in the [main
 changelog](https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.md).
 
-## 0.1.1 - Unreleased
+## 0.1.2 - Unreleased
+
+No entries for `LibTmux`.
+
+## 0.1.1 - 2026-12-05
 
 ### What's new
 
@@ -19,6 +23,10 @@ the command as a string could end a server. Like the `Remove-` cmdlets it asks
 for confirmation by default and `-WhatIf` contacts nothing. A server that is
 already gone counts as stopped. A failure uses the error ID
 `Tmux.ServerStopFailed`. (#89)
+
+On tmux 3.3a the stop can return while the daemon is exiting. Creating a
+session immediately on the same socket can fail. Use a separate socket for
+an immediate restart. (#103)
 
 #### Rename a session or window
 
