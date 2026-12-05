@@ -169,20 +169,23 @@ try {
         }
     }
 
+    $release = & (Join-Path $port 'eng/ReleaseVersion.ps1')
     $modulePath = Join-Path $port 'build/Modules'
     foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
-        if (!(Test-Path -LiteralPath (Join-Path $modulePath "$name/0.1.0/$name.psd1") -PathType Leaf)) {
+        if (!(Test-Path -LiteralPath (Join-Path $modulePath "$name/$($release.ModuleVersion)/$name.psd1") -PathType Leaf)) {
             throw "Staged PowerShell module is missing: $name"
         }
     }
     $smoke = @'
     $ErrorActionPreference = 'Stop'
-    $coreRoot = Join-Path $env:LIBTMUX_REVIEW_MODULES 'LibTmux/0.1.0'
-    $workspaceRoot = Join-Path $env:LIBTMUX_REVIEW_MODULES 'LibTmux.Workspace/0.1.0'
+    $version = (& (Join-Path $env:LIBTMUX_REVIEW_SOURCE 'eng/ReleaseVersion.ps1')).ModuleVersion
+    $modules = Join-Path $env:LIBTMUX_REVIEW_SOURCE 'build/Modules'
+    $coreRoot = Join-Path $modules "LibTmux/$version"
+    $workspaceRoot = Join-Path $modules "LibTmux.Workspace/$version"
     $coreModule = Import-Module (Join-Path $coreRoot 'LibTmux.psd1') -PassThru -ErrorAction Stop
     $workspaceModule = Import-Module (Join-Path $workspaceRoot 'LibTmux.Workspace.psd1') -PassThru -ErrorAction Stop
     if ($coreModule.ModuleBase -cne $coreRoot -or $workspaceModule.ModuleBase -cne $workspaceRoot -or
-        $coreModule.Version.ToString() -cne '0.1.0' -or $workspaceModule.Version.ToString() -cne '0.1.0') {
+        $coreModule.Version.ToString() -cne $version -or $workspaceModule.Version.ToString() -cne $version) {
         throw 'Loaded modules differ from the staged manifests.'
     }
     $server = LibTmux\New-TmuxServer
@@ -193,14 +196,14 @@ try {
     'PASS staged module imports'
 '@
     $previousModulePath = $env:PSModulePath
-    $previousReviewModules = $env:LIBTMUX_REVIEW_MODULES
+    $previousReviewSource = $env:LIBTMUX_REVIEW_SOURCE
     try {
         $env:PSModulePath = $modulePath
-        $env:LIBTMUX_REVIEW_MODULES = $modulePath
+        $env:LIBTMUX_REVIEW_SOURCE = $port
         Invoke-Native $pwsh @('-NoLogo', '-NoProfile', '-Command', $smoke) 'Import staged PowerShell modules'
     } finally {
         $env:PSModulePath = $previousModulePath
-        $env:LIBTMUX_REVIEW_MODULES = $previousReviewModules
+        $env:LIBTMUX_REVIEW_SOURCE = $previousReviewSource
     }
 
     $modulePackages = Join-Path $output 'module-packages'
@@ -217,7 +220,7 @@ try {
         throw 'PowerShell package evidence must identify both modules.'
     }
     foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
-        $file = "$name.$((& (Join-Path $port 'eng/ReleaseVersion.ps1')).PackageVersion).nupkg"
+        $file = "$name.$($release.PackageVersion).nupkg"
         $records = @($moduleEvidence.packages | Where-Object file -CEQ $file)
         if ($records.Count -ne 1 -or
             (Get-FileHash -LiteralPath (Join-Path $modulePackages $file)).Hash.ToLowerInvariant() -cne $records[0].sha256) {

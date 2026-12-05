@@ -17,6 +17,7 @@ $cache = Join-Path $root 'build/packages'
 if ($CorePackageDirectory -and !$Restore) { throw '-CorePackageDirectory requires -Restore to resolve the inspected archives.' }
 if ($CorePackageDirectory) { $feed = (Resolve-Path -LiteralPath $CorePackageDirectory).Path }
 if ($PackageCache) { $cache = [IO.Path]::GetFullPath($PackageCache) }
+$moduleVersion = (& "$PSScriptRoot/ReleaseVersion.ps1").ModuleVersion
 $modules = Join-Path $root 'build/Modules'
 [xml] $versions = Get-Content "$root/Directory.Packages.props" -Raw
 $version = $versions.SelectSingleNode('//PackageVersion[@Include="LibTmux"]/@Version').Value.Trim('[', ']')
@@ -108,7 +109,7 @@ try {
         Invoke-BuildCommand @('build', $project, '-c', 'Release', '--no-restore', '--warnaserror')
     }
     foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
-        $destination = Join-Path $modules "$name/0.1.0"
+        $destination = Join-Path $modules "$name/$moduleVersion"
         if (Test-Path $destination) { Remove-Item $destination -Recurse -Force }
         $null = New-Item "$destination/lib" -ItemType Directory -Force
         Copy-Item "$root/module/$name/*" $destination -Recurse
@@ -133,7 +134,7 @@ try {
         $coreLibrary = "$binary/LibTmux.dll"
         $coreHash = (Get-FileHash $coreLibrary).Hash.ToLowerInvariant()
         if ($name -eq 'LibTmux.Workspace' -and
-            $coreHash -cne (Get-FileHash "$modules/LibTmux/0.1.0/lib/LibTmux.dll").Hash.ToLowerInvariant()) {
+            $coreHash -cne (Get-FileHash "$modules/LibTmux/$moduleVersion/lib/LibTmux.dll").Hash.ToLowerInvariant()) {
             throw 'Workspace and core module builds resolved different LibTmux dependencies.'
         }
         @{ corePackageVersion = $version; localBuild = $true; assemblies = @($dependencies);

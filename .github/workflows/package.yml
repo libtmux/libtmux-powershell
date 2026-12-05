@@ -42,9 +42,10 @@ jobs:
           -DestinationPath "${RUNNER_TEMP}/port-package"
 
       - name: Record the core dependency versions
-        run: >-
-          cp build/Modules/LibTmux/0.1.0/dependencies.json
-          "${RUNNER_TEMP}/port-package/core-dependencies.json"
+        shell: pwsh
+        run: |
+          $version = (& ./eng/ReleaseVersion.ps1).ModuleVersion
+          Copy-Item "build/Modules/LibTmux/$version/dependencies.json" "$env:RUNNER_TEMP/port-package/core-dependencies.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

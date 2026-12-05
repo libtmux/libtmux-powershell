@@ -131,9 +131,10 @@ try {
     }
 
     $moduleRecords = [Collections.Generic.List[object]]::new()
+    $moduleVersion = (& "$root/eng/ReleaseVersion.ps1").ModuleVersion
     $commandRecords = [Collections.Generic.List[object]]::new()
     foreach ($moduleName in @('LibTmux', 'LibTmux.Workspace')) {
-        $moduleDirectory = "$root/build/Modules/$moduleName/0.1.0"
+        $moduleDirectory = "$root/build/Modules/$moduleName/$moduleVersion"
         $manifestPath = "$moduleDirectory/$moduleName.psd1"
         $manifest = Import-PowerShellDataFile $manifestPath
         $module = Import-Module $manifestPath -PassThru
