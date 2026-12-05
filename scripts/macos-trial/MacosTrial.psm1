@@ -28,9 +28,6 @@ function Assert-PackageSet($Evidence) {
     }
 }
 
-# Refuses a trial whose core dependency version, packages, tmux or core checkout differ from
-# the ones the leg asked for, then returns the record of what ran. Parameters name the
-# expected values. setup-tmux reports the installed binary, version and source commit.
 function New-ProvenanceRecord {
     [CmdletBinding()]
     param(
