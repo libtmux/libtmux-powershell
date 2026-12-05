@@ -163,7 +163,8 @@ function Invoke-ResourceCancellationCell {
     }
 }
 
-$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$((& "$PSScriptRoot/../eng/ReleaseVersion.ps1").PackageVersion).nupkg"
+$release = & "$PSScriptRoot/../eng/ReleaseVersion.ps1"
+$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$($release.PackageVersion).nupkg"
 if (!(Test-Path -LiteralPath $package -PathType Leaf)) { throw "PackageRoot must contain $(Split-Path -Leaf $package)." }
 $binary = (Resolve-Path -LiteralPath $TmuxBinaryPath).Path
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
@@ -175,7 +176,7 @@ $report = $null
 $powerShellProcess = [Diagnostics.Process]::GetCurrentProcess()
 $null = New-Item -ItemType Directory -Path $temporary
 try {
-    $module = Join-Path $temporary 'LibTmux/0.1.0'
+    $module = Join-Path $temporary "LibTmux/$($release.ModuleVersion)"
     [IO.Compression.ZipFile]::ExtractToDirectory($package, $module)
     $modulePath = Join-Path $module 'LibTmux.psd1'
     Import-Module "$PSScriptRoot/PackageIdentity.psm1" -Force

@@ -90,7 +90,7 @@ function Invoke-FreshPowerShell {
         if ($result.moduleBase -cne (Split-Path $ModulePath)) {
             throw "$lane loaded LibTmux outside the extracted package."
         }
-        if ($result.moduleVersion -cne '0.1.0') {
+        if ($result.moduleVersion -cne $release.ModuleVersion) {
             throw "$lane loaded an unexpected LibTmux version."
         }
         if ($result.powerShellVersion -cne $PSVersionTable.PSVersion.ToString() -or
@@ -129,7 +129,8 @@ function Invoke-FreshPowerShell {
 
 $runWatch = [Diagnostics.Stopwatch]::StartNew()
 $budget = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(8))
-$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$((& "$PSScriptRoot/../../eng/ReleaseVersion.ps1").PackageVersion).nupkg"
+$release = & "$PSScriptRoot/../../eng/ReleaseVersion.ps1"
+$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$($release.PackageVersion).nupkg"
 if (!(Test-Path -LiteralPath $package -PathType Leaf)) {
     throw "PackageRoot must contain $(Split-Path -Leaf $package)."
 }
@@ -144,7 +145,7 @@ $pwsh = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
 $childPath = (Resolve-Path -LiteralPath "$PSScriptRoot/Child.ps1").Path
 $temporary = Join-Path ([IO.Path]::GetTempPath()) (
     'libtmux-powershell-cold-' + [Guid]::NewGuid().ToString('N'))
-$module = Join-Path $temporary 'LibTmux/0.1.0'
+$module = Join-Path $temporary "LibTmux/$($release.ModuleVersion)"
 $modulePath = Join-Path $module 'LibTmux.psd1'
 $fixture = $null
 $report = $null
@@ -230,7 +231,7 @@ try {
             childSha256 = (Get-FileHash -LiteralPath $childPath -Algorithm SHA256).Hash.ToLowerInvariant()
             checksSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/Checks.psm1" -Algorithm SHA256).Hash.ToLowerInvariant()
             packageSha256 = $identity.packageSha256
-            packageVersion = '0.1.0'
+            packageVersion = $release.PackageVersion
             corePackageVersion = $identity.corePackageVersion
             coreAssemblySha256 = $identity.coreAssemblySha256
             cmdletAssemblySha256 = $identity.cmdletAssemblySha256

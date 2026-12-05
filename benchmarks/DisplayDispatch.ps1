@@ -97,7 +97,8 @@ function Invoke-BoundedReplyBatch([int] $Count, [int] $Limit, [scriptblock] $Sta
         observedCompletionOrder = $completion.ToArray() }
 }
 
-$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$((& "$PSScriptRoot/../eng/ReleaseVersion.ps1").PackageVersion).nupkg"
+$release = & "$PSScriptRoot/../eng/ReleaseVersion.ps1"
+$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$($release.PackageVersion).nupkg"
 if (!(Test-Path -LiteralPath $package -PathType Leaf)) { throw "PackageRoot must contain $(Split-Path -Leaf $package)." }
 $binary = (Resolve-Path -LiteralPath $TmuxBinaryPath).Path
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
@@ -108,7 +109,7 @@ $control = $null
 $report = $null
 $null = New-Item -ItemType Directory -Path $temporary
 try {
-    $module = Join-Path $temporary 'LibTmux/0.1.0'
+    $module = Join-Path $temporary "LibTmux/$($release.ModuleVersion)"
     [IO.Compression.ZipFile]::ExtractToDirectory($package, $module)
     Import-Module "$PSScriptRoot/PackageIdentity.psm1" -Force
     $identity = Get-BenchmarkPackageIdentity -PackageRoot $PackageRoot -ModuleRoot $module -ReviewRoot $ReviewRoot

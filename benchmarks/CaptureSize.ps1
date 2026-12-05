@@ -32,7 +32,8 @@ function Get-CaptureTiming([Diagnostics.Stopwatch] $Watch) {
     [long] [Math]::Round($Watch.ElapsedTicks * 1000000000.0 / [Diagnostics.Stopwatch]::Frequency)
 }
 
-$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$((& "$PSScriptRoot/../eng/ReleaseVersion.ps1").PackageVersion).nupkg"
+$release = & "$PSScriptRoot/../eng/ReleaseVersion.ps1"
+$package = Join-Path (Resolve-Path -LiteralPath $PackageRoot).Path "LibTmux.$($release.PackageVersion).nupkg"
 if (!(Test-Path -LiteralPath $package -PathType Leaf)) { throw "PackageRoot must contain $(Split-Path -Leaf $package)." }
 $binary = (Resolve-Path -LiteralPath $TmuxBinaryPath).Path
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
@@ -42,7 +43,7 @@ $fixture = $null
 $report = $null
 $null = New-Item -ItemType Directory -Path $temporary
 try {
-    $module = Join-Path $temporary 'LibTmux/0.1.0'
+    $module = Join-Path $temporary "LibTmux/$($release.ModuleVersion)"
     [IO.Compression.ZipFile]::ExtractToDirectory($package, $module)
     $importWatch = [Diagnostics.Stopwatch]::StartNew()
     Import-Module (Join-Path $module 'LibTmux.psd1') -ErrorAction Stop
