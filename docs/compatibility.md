@@ -248,13 +248,13 @@ The README installs with PSResourceGet, which PowerShell 7.4 includes.
 PowerShellGet installs the same packages. Install the core module:
 
 ```console
-$ Install-Module -Name LibTmux
+PS> Install-Module -Name LibTmux
 ```
 
 Or install the workspace module with its matching core dependency:
 
 ```console
-$ Install-Module -Name LibTmux.Workspace
+PS> Install-Module -Name LibTmux.Workspace
 ```
 
 Choose one installer. Both Gallery pages also provide Azure Automation and
