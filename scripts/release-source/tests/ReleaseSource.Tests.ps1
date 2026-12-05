@@ -62,6 +62,15 @@ try {
         Assert-That ((Get-Content -LiteralPath $output -Raw) -ceq "commit=$head`n") 'The command line did not write the commit.'
         & (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $script -Tag v0.1.3 -Commit $head -GithubOutput $output 2>$null | Out-Null
         Assert-That ($LASTEXITCODE -eq 1) 'The command line accepted a lightweight tag.'
+        $retainedOutput = Join-Path $scratch 'retained-output'
+        & (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $script -Tag v0.1.2 -FromTag -GithubOutput $retainedOutput | Out-Null
+        Assert-That ($LASTEXITCODE -eq 0) 'The command line could not select the retained release after HEAD advanced.'
+        Assert-That ((Get-Content -LiteralPath $retainedOutput -Raw) -ceq "commit=$older`n") 'The retained source must be the tagged commit.'
+        foreach ($invalid in '', 'v0.1.3', 'v0.1.9', 'master') {
+            $badOutput = Join-Path $scratch 'bad-output'
+            & (Get-Process -Id $PID).Path -NoLogo -NoProfile -NonInteractive -File $script -Tag $invalid -FromTag -GithubOutput $badOutput 2>$null | Out-Null
+            Assert-That ($LASTEXITCODE -ne 0 -and !(Test-Path $badOutput)) "A missing or invalid retained tag passed: '$invalid'."
+        }
     } finally {
         Pop-Location
     }

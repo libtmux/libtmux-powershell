@@ -1,17 +1,19 @@
 # release-source
 
 Resolves the commit a Gallery release publishes and checks the release tag
-against it, before the release downloads or publishes anything. Only
-[`release.yml`](../../.github/workflows/release.yml) runs it, in a checkout of
-the commit being released.
+against it before the release downloads any package. The
+[release workflow](../../.github/workflows/release.yml) runs it on `master`.
 
-`ReleaseSource.ps1` takes the commit of the run and an optional tag. It
+`ReleaseSource.ps1 -Commit` takes the commit of the run and an optional tag.
+For a retained validation, `-FromTag` takes an annotated tag and returns its
+commit. The artifact verifier checks that the original run tested this commit.
+The script
 appends `commit=<sha>` to the `GITHUB_OUTPUT` file, and exits 1 with the reason
 when:
 
 - the tag is not named `v0.1.N` or `v0.1.0-alphaN`;
 - the tag is missing or lightweight, because a release tag is annotated;
-- the tag points at another commit than the one being released;
+- with `-Commit`, the tag points at a different commit;
 - the commit is not a full lowercase SHA.
 
 ```console
