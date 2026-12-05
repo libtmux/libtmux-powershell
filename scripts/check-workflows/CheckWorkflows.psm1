@@ -171,7 +171,7 @@ function Test-CiWorkflow([string] $Text, $Manifest = (Read-MatrixManifest)) {
     foreach ($each in @($Manifest.supported) + @($Manifest.rejected) + @($Manifest.oldDaemon)) {
         if ($Text.Contains($each.commit)) { $problems.Add("the source commit of tmux $($each.tmux) belongs in the manifest") }
     }
-    if ($Text.Contains('autogen.sh')) { $problems.Add('ci: build tmux with the shared build-tmux action, not a script') }
+    if ($Text.Contains('autogen.sh')) { $problems.Add('ci: build tmux with libtmux/setup-tmux, not a script') }
     foreach ($each in @($Manifest.supported) + @($Manifest.development)) {
         if ($Text.Contains("'$($each.tmux)'")) { $problems.Add("tmux $($each.tmux) belongs in the manifest") }
     }
@@ -275,14 +275,15 @@ function Get-PythonProblem([string] $Path, [string] $Text) {
     }
 }
 
-# Returns each use of a libtmux/.github action that is not pinned to a full commit.
+# Returns each use of a libtmux/.github or libtmux/setup-tmux action that is not pinned to a full commit.
 function Get-UnpinnedActionProblem([string] $Path, [string] $Text) {
     $number = 0
     foreach ($line in $Text -split "`n") {
         $number++
-        $use = [regex]::Match($line, '^\s*(?:- )?uses: libtmux/\.github/actions/([\w-]+)@(\S*)')
-        if ($use.Success -and $use.Groups[2].Value -cnotmatch '^[0-9a-f]{40}$') {
-            "${Path}:${number}: the $($use.Groups[1].Value) action must be pinned to a full commit SHA"
+        $use = [regex]::Match($line, '^\s*(?:- )?uses: libtmux/(?:\.github/actions/([\w-]+)|(setup-tmux))@(\S*)')
+        if ($use.Success -and $use.Groups[3].Value -cnotmatch '^[0-9a-f]{40}$') {
+            $name = if ($use.Groups[1].Success) { $use.Groups[1].Value } else { $use.Groups[2].Value }
+            "${Path}:${number}: the $name action must be pinned to a full commit SHA"
         }
     }
 }

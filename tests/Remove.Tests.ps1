@@ -43,6 +43,8 @@ function Invoke-OwnedServerReplacement($Fixture, [Threading.Tasks.Task] $SocketR
         Register-OwnedTmuxPane $Fixture
         $null = Invoke-OwnedTmux $Fixture -Arguments @('kill-server')
         Assert-True ($previous.WaitForExit(1000)) 'The replaced owned daemon did not exit.'
+        # tmux leaves its socket file at exit; the watch must see the new daemon's.
+        [IO.File]::Delete($Fixture.SocketPath)
         $signal = [LibTmux.Testing.SocketCreatedSignal]::new($Fixture.DirectoryPath)
         $Fixture.ServerStarted = $false
         $Fixture.ServerProcess = [Diagnostics.Process]::new()
@@ -53,21 +55,8 @@ function Invoke-OwnedServerReplacement($Fixture, [Threading.Tasks.Task] $SocketR
         $Fixture.ServerOutput = $Fixture.ServerProcess.StandardOutput.ReadToEndAsync()
         $Fixture.ServerError = $Fixture.ServerProcess.StandardError.ReadToEndAsync()
         $socketSignal = if ($SocketReadyTask) { $SocketReadyTask } else { $signal.Ready }
-        $ready = [Threading.Tasks.Task]::WhenAny([Threading.Tasks.Task[]] @(
-            $socketSignal, $Fixture.ServerProcess.WaitForExitAsync()))
-        try {
-            $null = $ready.WaitAsync([TimeSpan]::FromMilliseconds(100)).GetAwaiter().GetResult()
-        } catch [TimeoutException] {
-            if (-not (Test-OwnedTmuxSocketReady $Fixture)) {
-                try {
-                    $null = $ready.WaitAsync([TimeSpan]::FromMilliseconds(900)).GetAwaiter().GetResult()
-                } catch [TimeoutException] {
-                    if (-not (Test-OwnedTmuxSocketReady $Fixture)) { throw }
-                }
-            }
-        }
+        Wait-OwnedTmuxSocketReady $Fixture $socketSignal
         Assert-True (-not $Fixture.ServerProcess.HasExited) 'The replacement daemon exited before socket readiness.'
-        if ($socketSignal.IsCompleted) { $null = $socketSignal.GetAwaiter().GetResult() }
         $null = Invoke-OwnedTmux $Fixture -Arguments @('new-session', '-d', '-s', 'fixture', 'exec /bin/sh')
         Register-OwnedTmuxPane $Fixture
     } finally {

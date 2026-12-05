@@ -24,8 +24,8 @@ lines. The stream is not a durable or byte-exact log; use
 a server on an older daemon it is refused before anything attaches.
 
 [Install libtmux for PowerShell](../README.md#install-from-source), then paste
-this script into PowerShell. It starts a server on a socket in a private
-temporary directory and leaves your default tmux server alone.
+this script into PowerShell. The script starts a server on a private socket
+under `/tmp` to fit the macOS socket path limit.
 
 - It connects a control client before renaming the window, so tmux queues the
   notification even if the job reads it later.
@@ -41,7 +41,7 @@ temporary directory and leaves your default tmux server alone.
     $ErrorActionPreference = 'Stop'
     Import-Module LibTmux
     $name = 'libtmux-watch-' + $PID + '-' + [Guid]::NewGuid().ToString('N')
-    $socketDirectory = Join-Path ([IO.Path]::GetTempPath()) $name
+    $socketDirectory = Join-Path '/tmp' $name
     $null = New-Item $socketDirectory -ItemType Directory -ErrorAction Stop
     $ownerOnly = [IO.UnixFileMode]::UserRead -bor
         [IO.UnixFileMode]::UserWrite -bor

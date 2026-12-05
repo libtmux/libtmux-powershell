@@ -258,7 +258,8 @@ try {
 Assert-True $failed 'Scoped fixture did not report setup failure.'
 Assert-CleanedUp $setupState.Fixture
 
-foreach ($badExecutable in @('/bin/false', '/nonexistent-libtmux-powershell')) {
+$falseCommand = (Get-Command false -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+foreach ($badExecutable in @($falseCommand, '/nonexistent-libtmux-powershell')) {
     $bootstrapState = $null
     try {
         New-OwnedTmuxFixture -TmuxPath $badExecutable | Out-Null
@@ -270,14 +271,68 @@ foreach ($badExecutable in @('/bin/false', '/nonexistent-libtmux-powershell')) {
     Assert-CleanedUp $bootstrapState
 }
 
-# Integration: a real owned socket must become usable even when its watcher
-# never reports creation, as observed on macOS.
+# Integration: the socket watch must report a Unix socket created by bind(),
+# which an FSEvents directory watch never does on macOS.
+$watchDirectory = Join-Path '/tmp' ('libtmux-powershell-' + [Guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $watchDirectory
+$watch = [LibTmux.Testing.SocketCreatedSignal]::new($watchDirectory)
+$boundSocket = Join-Path $watchDirectory 'socket'
+$bound = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,
+    [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified)
+try {
+    $bound.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new($boundSocket))
+    Assert-True ($watch.Ready.Wait(1000) -and $watch.CreatedEvents -eq 1) 'The socket watch did not report a bound Unix socket.'
+    $deadline = [System.Threading.CancellationTokenSource]::new(50)
+    $alive = [System.Diagnostics.Process]::GetCurrentProcess()
+    try {
+        $cancelled = $false
+        try { $null = [LibTmux.Testing.SocketCreatedSignal]::WaitListening($boundSocket, $alive, $deadline.Token) }
+        catch [OperationCanceledException] { $cancelled = $true }
+        Assert-True $cancelled 'A bound socket that never listens must honor the readiness deadline.'
+    } finally {
+        $alive.Dispose()
+        $deadline.Dispose()
+    }
+} finally {
+    $bound.Dispose()
+    $watch.Dispose()
+    Remove-Item -LiteralPath $watchDirectory -Recurse -Force
+}
+
+# A real owned socket must become usable even if its watcher misses creation.
 $missedSignal = [System.Threading.Tasks.TaskCompletionSource[bool]]::new()
 $missedFixture = New-OwnedTmuxFixture -SocketReadyTask $missedSignal.Task
 try {
     $identity = Invoke-OwnedTmux $missedFixture -Arguments @('-N', 'display-message', '-p', '#{pid}')
     Assert-True ([int] $identity.StdOut.Trim() -eq $missedFixture.ServerPid) `
         'A silent socket watcher did not retain the owned daemon identity.'
+    $retryTmux = Join-Path $missedFixture.DirectoryPath 'retry-tmux'
+    [IO.File]::WriteAllText($retryTmux, @'
+#!/bin/sh
+if [ ! -f first-readiness-probe ]; then
+    : > first-readiness-probe
+    exit 1
+fi
+exec tmux "$@"
+'@, [Text.UTF8Encoding]::new($false))
+    [IO.File]::SetUnixFileMode($retryTmux, [IO.UnixFileMode]::UserRead -bor
+        [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute)
+    $retryFixture = $missedFixture.PSObject.Copy()
+    $retryFixture.TmuxPath = $retryTmux
+    $probeRetried = $true
+    try { Wait-OwnedTmuxSocketReady $retryFixture ([Threading.Tasks.Task]::CompletedTask) }
+    catch [TimeoutException] { $probeRetried = $false }
+    Assert-True (Test-Path (Join-Path $missedFixture.DirectoryPath 'first-readiness-probe')) `
+        'The first socket identity probe did not run.'
+    Assert-True $probeRetried 'A failed first identity probe stopped readiness after socket creation.'
+
+    $wrongOwner = $missedFixture.PSObject.Copy()
+    $wrongOwner.ServerPid = $PID
+    $wrongOwnerFailure = $null
+    try { Wait-OwnedTmuxSocketReady $wrongOwner $missedSignal.Task }
+    catch { $wrongOwnerFailure = $_.Exception.Message }
+    Assert-True ($wrongOwnerFailure -ceq 'The socket did not identify the owned foreground tmux process.') `
+        'A listening socket with a different daemon PID was accepted.'
 } finally {
     Remove-OwnedTmuxFixture $missedFixture
 }
@@ -299,7 +354,7 @@ exit 9
     [IO.File]::SetUnixFileMode($fakeTmux, [IO.UnixFileMode]::UserRead -bor
         [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute)
     $readinessFailure = $null
-    try { New-OwnedTmuxFixture -TmuxPath $fakeTmux | Out-Null }
+    try { New-OwnedTmuxFixture -TmuxPath $fakeTmux -SocketReadyTimeout ([TimeSpan]::FromMilliseconds(50)) | Out-Null }
     catch { $readinessFailure = $_.Exception }
     Assert-True ($readinessFailure -is [TimeoutException]) 'Missing socket did not preserve the timeout.'
     Assert-True ($readinessFailure.InnerException -is [TimeoutException]) 'Readiness diagnostics replaced the original timeout.'
@@ -314,7 +369,7 @@ exit 9
     try {
         Set-Item Function:\Get-OwnedTmuxReadinessDiagnostic -Value { throw 'injected diagnostic failure' }
         $diagnosticFailure = $null
-        try { New-OwnedTmuxFixture -TmuxPath $fakeTmux | Out-Null }
+        try { New-OwnedTmuxFixture -TmuxPath $fakeTmux -SocketReadyTimeout ([TimeSpan]::FromMilliseconds(50)) | Out-Null }
         catch { $diagnosticFailure = $_.Exception }
         Assert-True ($diagnosticFailure -is [TimeoutException] -and
             $diagnosticFailure.InnerException -is [TimeoutException]) 'A failed diagnostic replaced the readiness timeout.'
