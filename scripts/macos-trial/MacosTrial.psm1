@@ -30,7 +30,7 @@ function Assert-PackageSet($Evidence) {
 
 # Refuses a trial whose core dependency version, packages, tmux or core checkout differ from
 # the ones the leg asked for, then returns the record of what ran. Parameters name the
-# expected values; the files are the downloaded package directory and the installed binaries.
+# expected values. setup-tmux reports the installed binary, version and source commit.
 function New-ProvenanceRecord {
     [CmdletBinding()]
     param(
@@ -44,11 +44,15 @@ function New-ProvenanceRecord {
         [Parameter(Mandatory)] [string] $PowershellBinary,
         [Parameter(Mandatory)] [string] $Tmux,
         [Parameter(Mandatory)] [string] $TmuxCommit,
-        [Parameter(Mandatory)] [string] $TmuxBinary,
-        [Parameter(Mandatory)] [string] $PackageRoot,
-        [Parameter(Mandatory)] [string] $DependenciesFile
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $TmuxSetup,
+        [Parameter(Mandatory)] [string] $PackageRoot
     )
-    Test-TmuxOnPath $TmuxBinary
+    Test-TmuxOnPath $TmuxSetup['binary']
+    if ($TmuxSetup['version'] -cne $Tmux) { Stop-Trial "setup-tmux reported version '$($TmuxSetup['version'])', expected '$Tmux'." }
+    if ($TmuxSetup['source'] -cne $TmuxCommit) { Stop-Trial "setup-tmux reported source '$($TmuxSetup['source'])', expected commit '$TmuxCommit'." }
+    foreach ($field in @('mode', 'cache-key')) {
+        if ([string]::IsNullOrWhiteSpace($TmuxSetup[$field])) { Stop-Trial "setup-tmux omitted its $field output." }
+    }
     if ($CoreHead -cne $CoreRevision) { Stop-Trial "The core checkout is at $CoreHead, not $CoreRevision." }
     $dependencies = Get-Content -LiteralPath (Join-Path $PackageRoot 'core-dependencies.json') -Raw | ConvertFrom-Json
     $found = Get-JsonProperty $dependencies 'corePackageVersion'
@@ -64,10 +68,11 @@ function New-ProvenanceRecord {
         powershell             = $Powershell
         powershellSha256       = $PowershellSha256
         powershellBinarySha256 = Get-Sha256 $PowershellBinary
-        tmux                   = $Tmux
-        tmuxCommit             = $TmuxCommit
-        tmuxSha256             = Get-Sha256 $TmuxBinary
-        buildDependencies      = Get-Content -LiteralPath $DependenciesFile -Raw
+        tmux                   = $TmuxSetup['version']
+        tmuxCommit             = $TmuxSetup['source']
+        tmuxSha256             = Get-Sha256 $TmuxSetup['binary']
+        tmuxBuildMode          = $TmuxSetup['mode']
+        tmuxCacheKey           = $TmuxSetup['cache-key']
         packages               = @(Get-JsonProperty $evidence 'packages')
     }
 }

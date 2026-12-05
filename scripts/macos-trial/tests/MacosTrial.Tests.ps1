@@ -46,20 +46,41 @@ try {
     [IO.File]::SetUnixFileMode((Join-Path $bin 'tmux'), [IO.File]::GetUnixFileMode((Join-Path $bin 'tmux')) -bor [IO.UnixFileMode]::UserExecute)
     $env:PATH = "$bin$([IO.Path]::PathSeparator)$previousPath"
     New-File (Join-Path $scratch 'pwsh') 'a pwsh'
-    New-File (Join-Path $scratch 'dependencies.txt') "autoconf 2.72`n"
+    $setup = @{ binary = (Join-Path $bin 'tmux'); version = '3.3a'; source = 'b' * 40; mode = 'source'; 'cache-key' = 'tmux-test' }
 
     $arguments = @{
         Runner = 'macos-15'; Architecture = 'arm64'; CoreRevision = $revision; CoreHead = $revision; CoreVersion = '0.1.1'
         Powershell = '7.4.20'; PowershellSha256 = 'a' * 64; PowershellBinary = (Join-Path $scratch 'pwsh')
-        Tmux = '3.3a'; TmuxCommit = 'b' * 40; TmuxBinary = (Join-Path $bin 'tmux')
-        PackageRoot = $packages; DependenciesFile = (Join-Path $scratch 'dependencies.txt')
+        Tmux = '3.3a'; TmuxCommit = 'b' * 40; TmuxSetup = $setup; PackageRoot = $packages
     }
     $record = New-ProvenanceRecord @arguments
     Assert-That (@($record.packages).Count -eq 2) 'The record lacks the packages.'
     Assert-That ($record.tmuxSha256 -ceq (Get-FileHash -LiteralPath (Join-Path $bin 'tmux')).Hash.ToLowerInvariant()) 'The record has the wrong tmux digest.'
     Assert-That ($record.powershellBinarySha256 -cmatch '^[0-9a-f]{64}$') 'The record has no PowerShell digest.'
-    Assert-That ($record.buildDependencies -ceq "autoconf 2.72`n") 'The record lacks the build dependencies.'
+    Assert-That ($record.tmux -ceq $setup.version -and $record.tmuxCommit -ceq $setup.source) 'The record has the wrong tmux version or commit.'
+    Assert-That ($record.tmuxBuildMode -ceq 'source' -and $record.tmuxCacheKey -ceq 'tmux-test') 'The record lacks the setup-tmux mode or cache key.'
     Assert-That ((($record | ConvertTo-Json -Depth 6 | ConvertFrom-Json).corePackageVersion) -ceq '0.1.1') 'The record does not serialise.'
+
+    $trial = Join-Path $PSScriptRoot '../MacosTrial.ps1'
+    $core = (& git -C $PSScriptRoot rev-parse --show-toplevel)
+    $head = (& git -C $core rev-parse HEAD)
+    $output = Join-Path $scratch 'provenance.json'
+    $cli = $arguments.Clone()
+    $cli.Remove('CoreHead')
+    $cli.Core = $core
+    $cli.CoreRevision = $head
+    $cli.Output = $output
+    $cli.Remove('TmuxSetup')
+    $cli.TmuxSetupJson = $setup | ConvertTo-Json -Compress
+    $cli.TmuxCommit = 'c' * 40
+    $printed = & (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $trial provenance @cli 2>&1
+    Assert-That ($LASTEXITCODE -eq 1 -and "$printed" -clike '*reported source*') "Expected a source mismatch: $printed"
+    Assert-That (!(Test-Path -LiteralPath $output)) 'A refused trial wrote a provenance record.'
+    $cli.TmuxCommit = $setup.source
+    $printed = & (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $trial provenance @cli 2>&1
+    Assert-That ($LASTEXITCODE -eq 0) "The provenance command failed: $printed"
+    $saved = Get-Content -LiteralPath $output -Raw | ConvertFrom-Json
+    Assert-That ($saved.tmuxCommit -ceq $setup.source -and $saved.tmuxSha256 -ceq $record.tmuxSha256) 'The command wrote the wrong tmux identity.'
 
     # Each way the leg can differ from what it asked for is refused.
     function Assert-Provenance([string] $Pattern, [hashtable] $Change) {
@@ -69,10 +90,18 @@ try {
     }
     Assert-Provenance 'core checkout is at' @{ CoreHead = 'f' * 40 }
     Assert-Provenance 'core dependency is' @{ CoreVersion = '0.1.2' }
+    Assert-Provenance 'reported version' @{ Tmux = '3.7c' }
+    foreach ($field in @('mode', 'cache-key')) {
+        $incomplete = $setup.Clone()
+        $incomplete.Remove($field)
+        Assert-Provenance $field @{ TmuxSetup = $incomplete }
+    }
     $other = Join-Path $scratch 'other'
     New-File (Join-Path $other 'tmux') 'another tmux'
     [IO.File]::SetUnixFileMode((Join-Path $other 'tmux'), [IO.File]::GetUnixFileMode((Join-Path $other 'tmux')) -bor [IO.UnixFileMode]::UserExecute)
-    Assert-Provenance 'not' @{ TmuxBinary = (Join-Path $other 'tmux') }
+    $otherSetup = $setup.Clone()
+    $otherSetup.binary = Join-Path $other 'tmux'
+    Assert-Provenance 'not' @{ TmuxSetup = $otherSetup }
 
     $three = Join-Path $scratch 'three'
     New-Packages $three @('LibTmux.0.1.1.nupkg', 'LibTmux.Workspace.0.1.1.nupkg', 'Extra.0.1.1.nupkg')

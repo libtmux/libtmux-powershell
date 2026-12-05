@@ -3,10 +3,9 @@
 Record the provenance of a macOS trial leg, or report its suite conclusions.
 
 .DESCRIPTION
-`provenance` refuses the leg unless the first tmux on PATH is the one built, the
-core checkout is at the pinned revision, the core dependency and the two
-packages are the expected version, and each package has the SHA-256 its evidence
-records. It then writes the provenance record as JSON to -Output.
+`provenance` checks the tmux binary on PATH and compares its version and source
+commit to the trial pins. It verifies the core checkout, core dependency version
+and package digests, then writes the provenance record as JSON to -Output.
 `report` writes the one-line record of the leg to -Output, appends a table to
 the job summary file, and prints a warning annotation when a suite did not
 succeed. The trial is advisory, so a failed suite does not fail the command.
@@ -29,12 +28,11 @@ param(
     [string] $CoreVersion,
     [string] $PowershellSha256,
     [string] $TmuxCommit,
-    # provenance: the core checkout, the installed binaries, the downloaded packages and the build record.
+    # provenance: the core checkout, installed PowerShell, public setup-tmux outputs and packages.
     [string] $Core,
     [string] $PowershellBinary,
-    [string] $TmuxBinary,
+    [string] $TmuxSetupJson,
     [string] $PackageRoot,
-    [string] $DependenciesFile,
     # report: the outcome of each suite step, and the GITHUB_STEP_SUMMARY file.
     [string] $VersionCheck,
     [string] $Features,
@@ -62,7 +60,7 @@ try {
     if ($LASTEXITCODE) { throw [InvalidOperationException]::new("git could not read the core checkout at $Core.") }
     $record = New-ProvenanceRecord -Runner $Runner -Architecture $Architecture -CoreRevision $CoreRevision -CoreHead $head `
         -CoreVersion $CoreVersion -Powershell $Powershell -PowershellSha256 $PowershellSha256 -PowershellBinary $PowershellBinary `
-        -Tmux $Tmux -TmuxCommit $TmuxCommit -TmuxBinary $TmuxBinary -PackageRoot $PackageRoot -DependenciesFile $DependenciesFile
+        -Tmux $Tmux -TmuxCommit $TmuxCommit -TmuxSetup (ConvertFrom-Json -InputObject $TmuxSetupJson -AsHashtable) -PackageRoot $PackageRoot
 } catch [InvalidOperationException] {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1

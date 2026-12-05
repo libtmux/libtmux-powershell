@@ -168,11 +168,11 @@ jobs:
           version: ${{ matrix.tmux_commit || matrix.tmux }}
           add-to-path: 'true'
 
-      - name: Select the tmux build
+      - name: Verify the tmux architecture
         env:
-          TMUX_BUILD: ${{ steps.tmux.outputs.binary }}
-          TMUX_PREFIX: ${{ steps.tmux.outputs.prefix }}
-        run: printf 'TMUX_BINARY=%s\nTMUX_BUILD_METADATA=%s/build.json\n' "${TMUX_BUILD}" "${TMUX_PREFIX}" >> "${GITHUB_ENV}"
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          TMUX_BINARY: ${{ steps.tmux.outputs.binary }}
+        run: test "$(lipo -archs "${TMUX_BINARY}")" = "${EXPECTED_ARCH}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -184,6 +184,7 @@ jobs:
           CORE_VERSION: ${{ env.CORE_PACKAGE_VERSION }}
           TMUX_VERSION: ${{ matrix.tmux }}
           TMUX_SOURCE_COMMIT: ${{ matrix.tmux_commit }}
+          TMUX_SETUP: ${{ toJSON(steps.tmux.outputs) }}
           POWERSHELL_VERSION: ${{ matrix.powershell }}
           POWERSHELL_SHA256: ${{ matrix.powershell_sha256 }}
           EXPECTED_ARCH: ${{ matrix.arch }}
@@ -201,9 +202,8 @@ jobs:
           -PowershellBinary "${RUNNER_TEMP}/powershell/pwsh"
           -Tmux "${TMUX_VERSION}"
           -TmuxCommit "${TMUX_SOURCE_COMMIT}"
-          -TmuxBinary "${TMUX_BINARY}"
+          -TmuxSetupJson "${TMUX_SETUP}"
           -PackageRoot "${RUNNER_TEMP}/port-package"
-          -DependenciesFile "${TMUX_BUILD_METADATA}"
           -Output build/macos-provenance.json
 
       - name: Run installed version check suite
