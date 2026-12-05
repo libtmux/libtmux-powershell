@@ -191,7 +191,7 @@ function Wait-OwnedTmuxSocketReady {
         $ready = [System.Threading.Tasks.Task]::WhenAny([System.Threading.Tasks.Task[]] @(
             $Signal, $Fixture.ServerProcess.WaitForExitAsync($deadline.Token)))
         $probeInterval = [TimeSpan]::FromMilliseconds(100)
-        do {
+        while ($true) {
             $deadline.Token.ThrowIfCancellationRequested()
             try { $null = $ready.WaitAsync($probeInterval, $deadline.Token).GetAwaiter().GetResult() }
             catch [TimeoutException] {}
@@ -202,7 +202,8 @@ function Wait-OwnedTmuxSocketReady {
             if (-not [LibTmux.Testing.SocketCreatedSignal]::WaitListening(
                     $Fixture.SocketPath, $Fixture.ServerProcess, $deadline.Token)) { return }
             if (Test-OwnedTmuxSocketReady $Fixture $deadline.Token) { return }
-        } until ($Signal.IsCompleted)
+            $null = [Threading.Tasks.Task]::Delay($probeInterval, $deadline.Token).GetAwaiter().GetResult()
+        }
     } catch [OperationCanceledException] {
         if ($CancellationToken.IsCancellationRequested -or -not $deadline.IsCancellationRequested) { throw }
     } finally {

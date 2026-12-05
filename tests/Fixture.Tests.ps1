@@ -306,6 +306,26 @@ try {
     $identity = Invoke-OwnedTmux $missedFixture -Arguments @('-N', 'display-message', '-p', '#{pid}')
     Assert-True ([int] $identity.StdOut.Trim() -eq $missedFixture.ServerPid) `
         'A silent socket watcher did not retain the owned daemon identity.'
+    $retryTmux = Join-Path $missedFixture.DirectoryPath 'retry-tmux'
+    [IO.File]::WriteAllText($retryTmux, @'
+#!/bin/sh
+if [ ! -f first-readiness-probe ]; then
+    : > first-readiness-probe
+    exit 1
+fi
+exec tmux "$@"
+'@, [Text.UTF8Encoding]::new($false))
+    [IO.File]::SetUnixFileMode($retryTmux, [IO.UnixFileMode]::UserRead -bor
+        [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute)
+    $retryFixture = $missedFixture.PSObject.Copy()
+    $retryFixture.TmuxPath = $retryTmux
+    $probeRetried = $true
+    try { Wait-OwnedTmuxSocketReady $retryFixture ([Threading.Tasks.Task]::CompletedTask) }
+    catch [TimeoutException] { $probeRetried = $false }
+    Assert-True (Test-Path (Join-Path $missedFixture.DirectoryPath 'first-readiness-probe')) `
+        'The first socket identity probe did not run.'
+    Assert-True $probeRetried 'A failed first identity probe stopped readiness after socket creation.'
+
     $wrongOwner = $missedFixture.PSObject.Copy()
     $wrongOwner.ServerPid = $PID
     $wrongOwnerFailure = $null
