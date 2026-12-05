@@ -2,9 +2,13 @@
 
 Posture: `experimental` (pre-1.0 PowerShell 7.4+ binary cmdlet modules for
 `tmux`; align observable semantics, capability claims, error categories, and
-target resolution with `libtmux/central` and `libtmux-dotnet` while expressing
+target resolution with the libtmux ports documented at
+[libtmux.org](https://libtmux.org) and `libtmux-dotnet` while expressing
 cmdlets in native PowerShell parameter sets, pipeline contracts, and strongly
 typed output objects).
+
+[Posture](https://github.com/libtmux/.github/blob/HEAD/CONTRIBUTING.md#posture)
+defines `experimental`, `stable` and `private`.
 
 Review the complete change against `<base>`, including untracked files. Report
 all findings in one pass without editing files. Keep total Markdown links in
@@ -87,3 +91,23 @@ ownership transfer and explain why that case fails.
   `NOTE` items). Every `BLOCK` must cite the file and invariant or failing
   input, and state a concrete test, command, or code observation that would
   prove the finding wrong.
+
+## 4. Verdict
+
+These rules decide which findings block.
+
+- **Base run**: A finding that code misbehaves shows its check run on `<base>`
+  and on the change, with one line of output from each.
+- **Existing and separate**: Behavior `<base>` already has does not block.
+  Report it as a `NOTE`, unless the change adds a promise the behavior breaks;
+  then the broken promise is the finding.
+- **Unverified**: A gate nobody ran is unverified. Name the command that would
+  run it. It holds the merge until someone runs it, and it does not make the
+  verdict `BLOCK`.
+- **Behavior defects**: A behavior defect blocks when a caller can reach it in
+  a supported environment, or when it breaks a promise in the pull request
+  description, a docstring, help text or the changelog. Otherwise it is a
+  `NOTE`.
+- **Checks and claims**: A weakened check, a rule written in a second place and
+  a behavior claimed as tested with no test that bites block whether or not a
+  caller reaches them.
