@@ -3,6 +3,10 @@ name: powershell macOS stress
 on:
   workflow_dispatch:
     inputs:
+      sandbox-mode-probe:
+        description: Compare Darwin setgid modes before and after assigning the effective group.
+        type: boolean
+        default: false
       repeat:
         description: Repetitions of every selected suite.
         default: '10'
@@ -28,6 +32,7 @@ env:
 
 jobs:
   package:
+    if: ${{ !inputs.sandbox-mode-probe }}
     name: published dependency packages
     uses: ./.github/workflows/package.yml
 
@@ -129,3 +134,114 @@ jobs:
             ${{ runner.temp }}/stress.csv
             ${{ runner.temp }}/receipts/
           retention-days: 30
+
+  sandbox-mode:
+    name: Setgid mode / ${{ matrix.runner }}
+    if: inputs.sandbox-mode-probe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            asset_arch: arm64
+            sha256: fb6f1978c7d3266d4ced9391de6519d971ef92bd036e5b8be62f1ccdfbda9477
+          - runner: macos-15-intel
+            arch: x86_64
+            asset_arch: x64
+            sha256: aa55bef6375e7b1a61e860866a38af5f2366ceb4189293e6b73b7777cb1d7793
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install PowerShell 7.6.10
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          ASSET_ARCH: ${{ matrix.asset_arch }}
+          POWERSHELL_SHA256: ${{ matrix.sha256 }}
+        run: |
+          pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 \
+            -Version 7.6.10 -Platform "osx-${ASSET_ARCH}" -Sha256 "${POWERSHELL_SHA256}" >/dev/null
+          test "$(lipo -archs "${RUNNER_TEMP}/powershell/pwsh")" = "${EXPECTED_ARCH}"
+
+      - name: Measure setgid mode on owned directories
+        timeout-minutes: 1
+        run: |
+          probe="${RUNNER_TEMP}/setgid-probe.ps1"
+          cat > "$probe" <<'PS'
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          function Get-DirectoryStat([string] $Path) {
+              $result = & /usr/bin/stat -L -f '%g %Lp %d' $Path 2>$null
+              if ($LASTEXITCODE -ne 0 -or "$result" -notmatch '^([0-9]+) ([0-7]+) ([0-9]+)$') {
+                  throw 'Could not read the fixture mode.'
+              }
+              @{
+                  Group = $Matches[1]
+                  NativeMode = $Matches[2].PadLeft(4, '0')
+                  Device = $Matches[3]
+                  DotNetMode = [Convert]::ToString([int] [IO.File]::GetUnixFileMode($Path), 8).PadLeft(4, '0')
+              }
+          }
+
+          function Measure-Setgid([string] $Path) {
+              $dotnetWrite = $true
+              try { [IO.File]::SetUnixFileMode($Path, [IO.UnixFileMode] 1472) }
+              catch { $dotnetWrite = $false }
+              $dotnet = Get-DirectoryStat $Path
+              $null = & /bin/chmod 2700 $Path 2>$null
+              $nativeWrite = $LASTEXITCODE -eq 0
+              $native = Get-DirectoryStat $Path
+              [ordered]@{
+                  dotnetWrite = $dotnetWrite
+                  dotnetRequestNativeMode = $dotnet.NativeMode
+                  dotnetRequestDotnetMode = $dotnet.DotNetMode
+                  nativeWrite = $nativeWrite
+                  nativeRequestNativeMode = $native.NativeMode
+                  nativeRequestDotnetMode = $native.DotNetMode
+              }
+          }
+
+          function Measure-Parent([string] $Parent) {
+              $directory = Join-Path $Parent ('lt-sg-' + [Guid]::NewGuid().ToString('N'))
+              $null = New-Item -ItemType Directory -Path $directory
+              try {
+                  $initial = Get-DirectoryStat $directory
+                  $before = Measure-Setgid $directory
+                  $null = & /usr/bin/chgrp $effectiveGroup $directory 2>$null
+                  $groupChanged = $LASTEXITCODE -eq 0
+                  $assigned = Get-DirectoryStat $directory
+                  $after = Measure-Setgid $directory
+                  [ordered]@{
+                      sameDeviceAsTmp = $initial.Device -ceq $tmpDevice
+                      inheritedGroupMatchesEffective = $initial.Group -ceq $effectiveGroup
+                      inheritedGroupIsMember = $initial.Group -ceq $effectiveGroup -or $initial.Group -cin $groups
+                      chgrpSucceeded = $groupChanged
+                      assignedGroupMatchesEffective = $assigned.Group -ceq $effectiveGroup
+                      before = $before
+                      after = $after
+                  }
+              } finally {
+                  [IO.Directory]::Delete($directory)
+              }
+          }
+
+          try {
+              $effectiveGroup = & /usr/bin/id -g 2>$null
+              if ($LASTEXITCODE -ne 0 -or "$effectiveGroup" -notmatch '^[0-9]+$') { throw 'Could not read the effective group.' }
+              $groupList = & /usr/bin/id -G 2>$null
+              if ($LASTEXITCODE -ne 0) { throw 'Could not read group membership.' }
+              $groups = "$groupList" -split '\s+'
+              $tmpDevice = (Get-DirectoryStat '/tmp').Device
+              [ordered]@{
+                  tmp = Measure-Parent '/tmp'
+                  runnerTemp = Measure-Parent $env:RUNNER_TEMP
+              } | ConvertTo-Json -Depth 5 -Compress
+          } catch {
+              [Console]::Error.WriteLine('The setgid mode probe could not complete.')
+              exit 1
+          }
+          PS
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile -File "$probe"
