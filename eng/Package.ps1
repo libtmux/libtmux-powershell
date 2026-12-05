@@ -54,6 +54,9 @@ foreach ($name in $names) {
     Compress-PSResource -Path "$root/build/Modules/$name/$moduleVersion" -DestinationPath $destination
 }
 Set-WorkspacePackageDependency "$destination/LibTmux.Workspace.$packageVersion.nupkg"
-@{ sourceCommit = $sourceCommit; version = $packageVersion; seconds = $timer.Elapsed.TotalSeconds; packages = @(Get-ChildItem $destination -Filter '*.nupkg' | ForEach-Object {
-    @{ file = $_.Name; sha256 = (Get-FileHash $_.FullName).Hash.ToLowerInvariant() }
-}) } | ConvertTo-Json -Depth 5 | Set-Content "$destination/package-evidence.json"
+$packages = foreach ($name in $names) {
+    $file = "$name.$packageVersion.nupkg"
+    @{ file = $file; sha256 = (Get-FileHash -LiteralPath (Join-Path $destination $file)).Hash.ToLowerInvariant() }
+}
+@{ sourceCommit = $sourceCommit; version = $packageVersion; seconds = $timer.Elapsed.TotalSeconds; packages = @($packages) } |
+    ConvertTo-Json -Depth 5 | Set-Content "$destination/package-evidence.json"

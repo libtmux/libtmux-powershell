@@ -209,6 +209,11 @@ jobs:
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
           -File tests/Publish.Tests.ps1
 
+      - name: Test packing into a reused directory
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File tests/PackageBuild.Tests.ps1
+
       - name: Test the changelog checks
         run: >-
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
