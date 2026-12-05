@@ -3,8 +3,9 @@
 This repository contains the native cmdlet and package foundation for
 libtmux for PowerShell. The full automation suite is under development.
 
-Read [AGENTS.md](../AGENTS.md) for change discipline and [WRITING.md](WRITING.md)
-for prose and commit conventions.
+Read [AGENTS.md](../AGENTS.md) for change discipline,
+[REVIEW.md](../REVIEW.md) for architecture and review rules, and
+[WRITING.md](WRITING.md) for prose and commit conventions.
 
 ## Modules
 
@@ -259,6 +260,27 @@ $ pwsh -NoLogo -NoProfile -File eng/Test.ps1 \
 $ pwsh -NoLogo -NoProfile -File eng/Test.ps1 \
     -Suite Documentation \
     -PackageRoot artifacts/local-build
+```
+
+For bug fixes and behavioral changes, confirm test bite after the fix passes by
+temporarily reverting `src/` and `module/` to `origin/master` (or
+`<pre_fix_head>` when fixing a defect introduced earlier in the same pull
+request) while keeping `tests/` at `HEAD`, rebuilding and repackaging the
+modules, verifying the targeted suite fails, and restoring `HEAD`:
+
+```console
+$ git diff --name-only --diff-filter=A origin/master..HEAD \
+    -- src module | \
+    while IFS= read -r path; do rm -f -- "$path"; done && \
+  git restore --source=origin/master --worktree -- src module && \
+  pwsh -NoLogo -NoProfile -File eng/Build.ps1 && \
+  PSModulePath="$PWD/build/Modules" \
+    pwsh -NoLogo -NoProfile -File eng/Package.ps1 \
+    -DestinationPath artifacts/local-build && \
+  ! pwsh -NoLogo -NoProfile -File eng/Test.ps1 \
+    -Suite Product \
+    -PackageRoot artifacts/local-build && \
+  git restore --source=HEAD --worktree -- src module
 ```
 
 Install the pinned analyzer and help generator during setup:
