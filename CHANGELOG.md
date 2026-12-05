@@ -10,7 +10,11 @@ one module is in that module's changelog:
 The modules are released together at one version, so a release has a section in
 each changelog.
 
-## 0.1.1 - Unreleased
+## 0.1.2 - Unreleased
+
+No entries yet.
+
+## 0.1.1 - 2026-12-05
 
 ### Breaking changes
 
@@ -44,9 +48,8 @@ endpoint". (#65)
 
 ### Packaging
 
-- Both modules bundle libtmux for .NET 0.1.2 in the planned PowerShell Gallery
-  release 0.1.1. The source-review build uses SDK 10.0.404 and can start from
-  the same stable NuGet pins. (#123)
+- Both modules bundle libtmux for .NET 0.1.2. The source-review build uses
+  SDK 10.0.404 and can start from the same stable NuGet pins. (#123)
 - Both modules import on PowerShell 7.4.0, the minimum in their manifests.
   Linux CI installs them by name on 7.4.0 and runs the product suite on the
   legacy 7.4.20 and maintained 7.6.10 lanes. (#124)
