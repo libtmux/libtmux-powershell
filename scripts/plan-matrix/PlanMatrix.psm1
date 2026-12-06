@@ -157,13 +157,28 @@ function Test-MatrixJobPlanned($Plan) {
     $Plan.scope -cne 'edges' -or @($Plan.matrix.include | Where-Object { $_.tmate -cne 'off' }).Count -gt 0
 }
 
+function Assert-FullRetired($Manifest, [string[]] $Edges) {
+    if (-not $Manifest.Contains('fullRetired')) { return @() }
+    $supported = [string[]] @($Manifest.supported | ForEach-Object { $_.tmux })
+    $retired = [string[]] @($Manifest.fullRetired)
+    foreach ($version in $retired) {
+        if ($version -cnotin $supported) {
+            Stop-Plan "fullRetired entry '$version' is not in supported"
+        }
+        if ($version -cin $Edges) {
+            Stop-Plan "fullRetired may not retire endpoint '$version'"
+        }
+    }
+    $retired
+}
+
 function Get-FullMatrixCells($Manifest, [string] $RequestedPwsh) {
     $shells = @(Select-PowerShellVersions $Manifest $RequestedPwsh)
-    $retired = if ($Manifest.Contains('fullRetired')) { [string[]] @($Manifest.fullRetired) } else { @() }
     $supported = @($Manifest.supported)
     $development = @($Manifest.development)
     $supportedNames = [string[]] @($supported | ForEach-Object { $_.tmux })
     $edges = Get-EdgeVersions $supportedNames
+    $retired = @(Assert-FullRetired $Manifest $edges)
     $cells = [Collections.Generic.List[object]]::new()
     if ($RequestedPwsh) {
         foreach ($tmux in @($supported | Where-Object { $_.tmux -cnotin $retired }) + $development) {
@@ -337,14 +352,19 @@ function Save-EdgeCellEvidence([string] $BuildDir, [string] $PackageRoot, [strin
 
 function Resolve-EdgePwsh([string] $Version, [string] $DefaultPwshRoot, [string] $InstallRoot, [string] $InstallerPath) {
     $defaultBinary = Join-Path $DefaultPwshRoot 'pwsh'
+    $bootstrapBinary = [Environment]::ProcessPath
     if (Test-Path -LiteralPath $defaultBinary) {
+        $bootstrapBinary = $defaultBinary
         $found = (& $defaultBinary -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
         if ($LASTEXITCODE -eq 0 -and $found -ceq $Version) { return $defaultBinary }
+    }
+    if (-not $bootstrapBinary -or -not (Test-Path -LiteralPath $bootstrapBinary)) {
+        Stop-Plan 'no PowerShell executable found to run the installer'
     }
     $targetDir = Join-Path $InstallRoot "powershell-$Version"
     $targetBinary = Join-Path $targetDir 'pwsh'
     if (-not (Test-Path -LiteralPath $targetBinary)) {
-        $null = & $defaultBinary -NoLogo -NoProfile -File $InstallerPath -Version $Version -Destination $targetDir
+        $null = & $bootstrapBinary -NoLogo -NoProfile -File $InstallerPath -Version $Version -Destination $targetDir
         if ($LASTEXITCODE) { Stop-Plan "installing PowerShell $Version failed (exit $LASTEXITCODE)" }
         if (-not (Test-Path -LiteralPath $targetBinary)) { Stop-Plan "installed PowerShell $Version missing at $targetBinary" }
     }

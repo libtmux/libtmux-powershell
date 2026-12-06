@@ -1,4 +1,4 @@
-﻿# Proves the matrix plan picks what each event should run, and that it can fail.
+# Proves the matrix plan picks what each event should run, and that it can fail.
 #
 # Every rule has a check, and most checks have a deliberate break: the rule is
 # replaced with its absence and the check has to notice. A check that passes
@@ -297,6 +297,15 @@ Write-Output "Installed PowerShell $Version at $bin"
         $expectedBin = Join-Path $installRoot 'powershell-7.6.10/pwsh'
         Assert-That ($resolvedBin -is [string] -and $resolvedBin -ceq $expectedBin) `
             "Resolve-EdgePwsh returned noisy output instead of '$expectedBin': $resolvedBin"
+        $fallbackRoot = Join-Path $temp 'missing-default-root'
+        $fallbackInstall = Join-Path $temp 'ps-fallback'
+        $fallbackBin = & $module {
+            param($v, $defRoot, $instRoot, $inst)
+            Resolve-EdgePwsh $v $defRoot $instRoot $inst
+        } '7.6.10' $fallbackRoot $fallbackInstall $stubInstaller
+        $expectedFallback = Join-Path $fallbackInstall 'powershell-7.6.10/pwsh'
+        Assert-That ($fallbackBin -is [string] -and $fallbackBin -ceq $expectedFallback) `
+            "Resolve-EdgePwsh failed when DefaultPwshRoot was missing: $fallbackBin"
     } finally {
         $env:PATH = $origPath
         $env:TMUX_BINARY = $origTmux
@@ -322,6 +331,22 @@ $checks.ConsolidatedRefusalLanesRunAllVersions = {
     } finally {
         $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON = $origPath, $origTmux, $origRej, $origOld, $origReqOld
     }
+}
+$checks.FullRetiredIsValidated = {
+    $badUnknown = $manifest.Clone()
+    $badUnknown.fullRetired = @('3.99')
+    $failedUnknown = $false
+    try { $null = New-MatrixPlan -Manifest $badUnknown -EventName workflow_dispatch -Scope full } catch [InvalidOperationException] {
+        $failedUnknown = $_.Exception.Message -cmatch 'not in supported'
+    }
+    Assert-That $failedUnknown 'An unknown fullRetired version was accepted.'
+    $badEndpoint = $manifest.Clone()
+    $badEndpoint.fullRetired = @($oldest)
+    $failedEndpoint = $false
+    try { $null = New-MatrixPlan -Manifest $badEndpoint -EventName workflow_dispatch -Scope full } catch [InvalidOperationException] {
+        $failedEndpoint = $_.Exception.Message -cmatch 'retire endpoint'
+    }
+    Assert-That $failedEndpoint 'A retired endpoint version was accepted.'
 }
 
 # A deliberate break swaps one rule of the module for its absence, or changes one
@@ -361,7 +386,8 @@ $breaks = @(
     @('the gate lets an unplanned lane run', 'shadow:Test-GateNeeds', (Get-GateWithout 'not skipped'), 'ALaneThePlanLeftOutMustNotHaveRun'),
     @('the gate expects every lane skipped', 'shadow:Test-GateNeeds', { param($Needs) $Needs.port.outputs = @{ run_matrix = 'false'; run_reject = 'false'; run_old_daemon = 'false' }; & $original['Test-GateNeeds'] $Needs }, 'TheGatePassesWhatThePlanScheduled'),
     @('the gate ignores the matrix', 'shadow:Test-GateNeeds', (Get-GateWithout '^matrix'), 'TheGateNeedsThePackageAndPlannedMatrix'),
-    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePackageAndPlannedMatrix')
+    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePackageAndPlannedMatrix'),
+    @('a bogus fullRetired entry is accepted', 'Assert-FullRetired', { param($Manifest, [string[]] $Edges) @($Manifest.fullRetired) }, 'FullRetiredIsValidated')
 )
 
 # Run every check against the real module.

@@ -4,15 +4,17 @@ Plan the Linux CI matrix from matrix.json and the event, or check the jobs that 
 
 .DESCRIPTION
 `plan` prints the plan and, when asked, appends workflow outputs and a job
-summary. `gate` reads the NEEDS environment variable, a `toJSON(needs)`
-document, and exits 1 when a job that must have succeeded or been skipped did
-not.
+summary. `edges` runs planned endpoint legs inside the build job, `reject` and
+`old-daemon` run the consolidated refusal suites, and `gate` reads the NEEDS
+environment variable, a `toJSON(needs)` document, and exits 1 when a job that
+must have succeeded or been skipped did not.
 
 Scopes: `edges` runs the oldest and newest supported release on every
 PowerShell version, and is the default for a push, a pull request and a
-dispatch. `full` runs the whole table, tmux master and the refusal lanes, and is
-what a Gallery release is bound to. `custom` runs only the tmux refs a dispatch
-names.
+dispatch. `full` runs endpoints on both PowerShell hosts, non-retired
+intermediate minors and tmux master on the newest PowerShell, and both
+consolidated refusal lanes, and is what a Gallery release is bound to. `custom`
+runs only the tmux refs a dispatch names.
 
 .EXAMPLE
 pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 plan -EventName push

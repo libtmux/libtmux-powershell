@@ -89,6 +89,14 @@ foreach ($group in 'supported', 'rejected', 'oldDaemon') {
         Assert-That ($each.commit -cmatch '^[0-9a-f]{40}$') "The $group pin of tmux $($each.tmux) is not a full commit."
     }
 }
+function Get-InvalidFullRetired($List, [string[]] $Allowed) {
+    $endpoints = @($Allowed[0], $Allowed[-1])
+    @($List | Where-Object { $_ -cnotin $Allowed -or $_ -cin $endpoints })
+}
+$badRetired = @(Get-InvalidFullRetired $manifest.fullRetired $supported)
+Assert-That (!$badRetired.Count) "Invalid fullRetired entries: $($badRetired -join ', ')."
+Assert-That (@(Get-InvalidFullRetired @('3.9') $supported).Count -eq 1) 'An unknown fullRetired entry passed.'
+Assert-That (@(Get-InvalidFullRetired @($supported[0]) $supported).Count -eq 1) 'A retired endpoint passed.'
 foreach ($each in $manifest.powershell) {
     Assert-That ($each.sha256 -cmatch '^[0-9a-f]{64}$') "The digest of PowerShell $($each.version) is not a SHA-256."
 }
