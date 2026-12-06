@@ -405,7 +405,7 @@ function Remove-OwnedTmuxFixture {
         $daemonExited = !$Fixture.ServerStarted -or $Fixture.ServerProcess.HasExited
         if ($daemonExited -and !$children.Where({ !$_.HasExited }, 'First')) {
             if (Test-Path -LiteralPath $Fixture.DirectoryPath) {
-                Remove-Item -LiteralPath $Fixture.DirectoryPath -Recurse -Force
+                Remove-Item -LiteralPath $Fixture.DirectoryPath -Recurse -Force -ErrorAction Stop
             }
             $Fixture.Closed = $true
             $Fixture.ServerProcess.Dispose()
@@ -440,6 +440,8 @@ function Invoke-WithOwnedTmux {
         try {
             Remove-OwnedTmuxFixture $fixture
         } catch {
+            $reported = if ($failure) { $failure } else { $_.Exception }
+            $reported.Data['OwnedTmuxFixture'] = $fixture
             if (-not $failure) { throw }
             $failure.Data['OwnedTmuxCleanupFailure'] = $_.Exception
         }

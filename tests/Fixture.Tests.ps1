@@ -110,31 +110,61 @@ try {
 }
 Assert-CleanedUp $emptyFixture
 
-$retryFixture = New-OwnedTmuxFixture
-$pendingClient = $null
-try {
-    # Simulate a client still running after the daemon and its panes have exited.
-    $pendingClient = [Diagnostics.Process]::Start('/bin/sleep', '30')
-    $trackedClient = [Diagnostics.Process]::GetProcessById($pendingClient.Id)
-    $retryFixture.ClientProcesses.Add($trackedClient)
-    $null = $retryFixture.OwnedProcessIds.Add($pendingClient.Id)
-    $cleanupFailure = $null
-    try { Remove-OwnedTmuxFixture $retryFixture } catch { $cleanupFailure = $_.Exception }
-    Assert-True ($null -ne $cleanupFailure -and
-        $cleanupFailure.Message -ceq 'Owned tmux client remains alive after teardown.') 'Teardown lost the live-client failure.'
-    Assert-True (!$pendingClient.HasExited -and
-        (Test-Path -LiteralPath $retryFixture.DirectoryPath)) 'Teardown removed the fixture directory while its client was alive.'
-    Assert-True (!$retryFixture.Closed -and $retryFixture.ServerProcess.HasExited -and
-        !$trackedClient.HasExited) 'Teardown discarded process handles needed to retry cleanup.'
-} finally {
-    if ($pendingClient) {
-        if (!$pendingClient.HasExited) { $pendingClient.Kill() }
-        $null = $pendingClient.WaitForExit(1000)
-        $pendingClient.Dispose()
+foreach ($failBody in $false, $true) {
+    $ownedState = @{ Fixture = $null; Client = $null; Tracked = $null }
+    $bodyError = [InvalidOperationException]::new('deliberate fixture body failure')
+    $failure = $null
+    try {
+        try {
+            Invoke-WithOwnedTmux {
+                param($owned)
+                $ownedState.Fixture = $owned
+                $ownedState.Client = [Diagnostics.Process]::Start('/bin/sleep', '30')
+                $ownedState.Tracked = [Diagnostics.Process]::GetProcessById($ownedState.Client.Id)
+                $owned.ClientProcesses.Add($ownedState.Tracked)
+                $null = $owned.OwnedProcessIds.Add($ownedState.Client.Id)
+                if ($failBody) { throw $bodyError }
+            }
+        } catch { $failure = $_.Exception }
+        Assert-True ($null -ne $failure) 'Teardown accepted a live client.'
+        $cleanupFailure = if ($failBody) { $failure.Data['OwnedTmuxCleanupFailure'] } else { $failure }
+        Assert-True ($cleanupFailure.Message -ceq 'Owned tmux client remains alive after teardown.') 'Teardown lost the live-client failure.'
+        if ($failBody) {
+            Assert-True ([object]::ReferenceEquals($failure, $bodyError)) 'Teardown replaced the body failure.'
+        }
+        $retained = $failure.Data['OwnedTmuxFixture']
+        Assert-True ([object]::ReferenceEquals($retained, $ownedState.Fixture)) 'Scoped teardown lost the fixture needed for retry.'
+        Assert-True (!$retained.Closed -and (Test-Path -LiteralPath $retained.DirectoryPath)) 'Teardown removed the open fixture.'
+        Assert-True ($retained.ServerProcess.HasExited -and !$ownedState.Tracked.HasExited) 'Teardown discarded its process handles.'
+        $ownedState.Client.Kill()
+        Assert-True ($ownedState.Client.WaitForExit(1000)) 'The controlled client did not exit.'
+        Remove-OwnedTmuxFixture $retained
+        Assert-CleanedUp $retained
+    } finally {
+        if ($ownedState.Client) {
+            if (!$ownedState.Client.HasExited) { $ownedState.Client.Kill() }
+            $null = $ownedState.Client.WaitForExit(1000)
+            $ownedState.Client.Dispose()
+        }
+        if ($ownedState.Fixture) { Remove-OwnedTmuxFixture $ownedState.Fixture }
     }
-    Remove-OwnedTmuxFixture $retryFixture
 }
-Assert-CleanedUp $retryFixture
+
+$retryDirectory = New-OwnedTmuxFixture
+try {
+    Set-Item Function:\Remove-Item -Value {
+        [CmdletBinding()]
+        param([string] $LiteralPath, [switch] $Recurse, [switch] $Force)
+        Write-Error 'injected directory removal failure'
+    }
+    $deletionFailure = $null
+    try { Remove-OwnedTmuxFixture $retryDirectory -ErrorAction Continue } catch { $deletionFailure = $_.Exception }
+    Assert-True ($null -ne $deletionFailure -and !$retryDirectory.Closed) 'Teardown closed a fixture whose directory remains.'
+} finally {
+    Microsoft.PowerShell.Management\Remove-Item Function:\Remove-Item
+    Remove-OwnedTmuxFixture $retryDirectory
+}
+Assert-CleanedUp $retryDirectory
 
 $registrationFixture = New-OwnedTmuxFixture
 $script:OriginalInvokeOwnedTmux = (Get-Command Invoke-OwnedTmux).ScriptBlock
