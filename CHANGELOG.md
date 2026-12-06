@@ -12,6 +12,17 @@ each changelog.
 
 ## 0.1.2 - Unreleased
 
+### Development
+
+- Run default `edges` Linux CI suites inside the build job against the exact
+  packed archives, eliminating two inter-job runner queue handoffs while
+  keeping the required `powershell gate` contract. (#133)
+- Slim `full` and release Linux validation from 25 jobs to 13 by testing both
+  PowerShell hosts (`7.4.20` and `7.6.10`) at endpoints `3.3a` and `3.8`,
+  running `3.4`, `3.5`, `3.6`, `3.7c`, and `master` on `7.6.10`, and
+  consolidating unsupported client and old-daemon refusals into one job each;
+  `3.7a` and `3.7b` remain selectable via `scope: custom`. (#134)
+
 ### Packaging
 
 - Publish both Gallery modules from a tagged validation's retained archives
