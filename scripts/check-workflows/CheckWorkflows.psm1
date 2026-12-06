@@ -1,9 +1,5 @@
-# Checks that ci.yml takes its jobs from the plan and stays bound to the release
-# gate, that release.yml proves the full set itself, and that no workflow calls
-# apt-get or Python directly or pins a shared action to a moving ref. The
-# workflows are read as text, because the CI step that runs this has no YAML
-# parser. CheckWorkflows.ps1 is the command line; tests/CheckWorkflows.Tests.ps1
-# plants each fault and expects it reported.
+# Checks workflow plans, release archive selection and shared actions as text.
+# CheckWorkflows.ps1 runs the check without a YAML parser.
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot '../plan-matrix/PlanMatrix.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot '../release-artifacts/ReleaseArtifacts.psm1') -Force
@@ -38,7 +34,7 @@ function Get-JobField([string] $Job, [string] $Key) {
 }
 
 function Get-StepField([string] $Step, [string] $Key) {
-    $match = [regex]::Match($Step, "(?m)^        $([regex]::Escape($Key)): (.*)$")
+    $match = [regex]::Match($Step, "(?m)^(?:        |      - )$([regex]::Escape($Key)): (.*)$")
     if ($match.Success) { $match.Groups[1].Value.Trim() } else { $null }
 }
 
@@ -178,34 +174,125 @@ function Test-CiWorkflow([string] $Text, $Manifest = (Read-MatrixManifest)) {
     $problems.ToArray()
 }
 
-# Returns what release.yml does that stops a release proving the full set itself.
+function Get-ReleaseJobCondition([string] $Job) {
+    $condition = Get-JobField $Job 'if'
+    if ($condition -cmatch '^>[+-]?$') {
+        $condition = [regex]::Match($Job, '(?m)^    if: >[+-]?\r?\n((?: {6}\S[^\r\n]*(?:\r?\n|$))+)').Groups[1].Value
+    }
+    if ($condition) { ($condition.Trim() -creplace '\s+', ' ') -creplace '^\$\{\{\s*|\s*\}\}$' }
+}
+
 function Test-ReleaseWorkflow([string] $Text) {
-    $problems = [Collections.Generic.List[string]]::new()
     $jobs = Get-WorkflowJobs $Text
-    foreach ($needed in 'ci', 'gallery') {
-        if (!$jobs.Contains($needed)) { $problems.Add("${needed}: missing job") }
-    }
-    if ($problems.Count) { return $problems.ToArray() }
     $caller = $jobs['ci']
+    $gallery = $jobs['gallery']
+    if (!$caller -or !$gallery) { 'the release needs both ci and gallery jobs'; return }
+
+    $master = "github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master'"
+    $sameRun = "inputs.validation_artifact_id == ''"
+    $retained = "inputs.validation_artifact_id != ''"
     if ((Get-JobField $caller 'uses') -cne './.github/workflows/ci.yml') {
-        $problems.Add('ci: the release must call the CI workflow of this commit')
+        'ci: the release must call the CI workflow of this commit'
     }
-    if (!("`n$caller").Contains("`n      scope: full")) { $problems.Add('ci: the release must call the CI workflow at scope full') }
-    if ($null -ne (Get-JobField $caller 'name') -or (Get-CallerJobName) -cne 'ci') {
-        $problems.Add('ci: the calling job must keep the name the job set expects')
+    if ($caller -cnotmatch '(?m)^      scope:\s+full$') { 'ci: the release must call the CI workflow at scope full' }
+    if ((Get-JobField $caller 'name') -or (Get-CallerJobName) -cne 'ci') {
+        'ci: the calling job must keep the name the job set expects'
     }
-    if ((Get-JobField $jobs['gallery'] 'needs') -cne 'ci') { $problems.Add('gallery: it must wait for the CI it called') }
-    if ($Text.Contains('ci_run_id')) { $problems.Add('a release must not take the ID of a run someone else dispatched') }
-    if ($Text.Contains('run-id:')) { $problems.Add('gallery: the packages must come from this run') }
-    if (!$jobs['gallery'].Contains('CI_RUN_ID: ${{ github.run_id }}')) { $problems.Add('gallery: the provenance check must read this run') }
-    if (!$jobs['gallery'].Contains('scripts/release-source/ReleaseSource.ps1') -or !$jobs['gallery'].Contains('-Commit "${GITHUB_SHA}"')) {
-        $problems.Add('gallery: a release tag must name the commit that was tested')
+    if ((Get-ReleaseJobCondition $caller) -cne "$master && $sameRun") {
+        'ci: full CI runs on master only without a validation artifact'
     }
-    if ($Text.Contains('merge-base')) { $problems.Add('gallery: a release tag may not be an ancestor of the tested commit') }
-    foreach ($name in 'ci', 'gallery') {
-        if (!$jobs[$name].Contains("github.ref == 'refs/heads/master'")) { $problems.Add("${name}: a release runs from master only") }
+    if ((Get-JobField $gallery 'needs') -cne 'ci') { 'gallery: it must wait for CI' }
+    $gate = "!cancelled() && $master && (($sameRun && needs.ci.result == 'success') || ($retained && needs.ci.result == 'skipped'))"
+    if ((Get-ReleaseJobCondition $gallery) -cne $gate) {
+        'gallery: require successful full CI or a selected validation artifact on master'
     }
-    $problems.ToArray()
+    if ($Text -cnotmatch '(?m)^      validation_artifact_id:\r?\n(?: {8}[^\r\n]+\r?\n)*?        required: false\r?\n        type: string$') {
+        'workflow_dispatch: validation_artifact_id must be an optional string'
+    }
+    if ($Text -match '(?m)^      (?:ci_run_id|validation_run_id):') {
+        'workflow_dispatch: a release may not accept a generic CI run'
+    }
+
+    $steps = @(Get-JobSteps $gallery)
+    $names = @($steps | ForEach-Object { Get-StepField $_ 'name' })
+    foreach ($label in (Get-ValidationStepConclusions).Keys) {
+        if (@($names | Where-Object { $_ -ceq $label }).Count -ne 1) {
+            "gallery: expected one validation step named '$label'"
+        }
+    }
+
+    $source = $steps | Where-Object { (Get-StepField $_ 'id') -ceq 'source' }
+    $galleryEnv = ($gallery -split '(?m)^    steps:', 2)[0]
+    if (!$galleryEnv.Contains('VALIDATION_ARTIFACT_ID: ${{ inputs.validation_artifact_id }}') -or
+        !$galleryEnv.Contains('RELEASE_TAG: ${{ inputs.release_tag }}') -or
+        $gallery -cmatch '(?m)^          (VALIDATION_ARTIFACT_ID|RELEASE_TAG):' -or
+        $source -cnotmatch 'if\s*\(\$env:VALIDATION_ARTIFACT_ID\)\s*\{\s*@\{\s*FromTag\s*=\s*\$true' -or
+        $source -cnotmatch '\belse\s*\{\s*@\{\s*Commit\s*=\s*\$env:GITHUB_SHA' -or
+        $source -cnotmatch 'ReleaseSource\.ps1\s+@selection\b' -or $source -cnotmatch '-Tag\s+\$env:RELEASE_TAG\b') {
+        'gallery: resolve the tested commit through the release source script'
+    }
+
+    $artifactScript = 'scripts/release-artifacts/ReleaseArtifacts.ps1'
+    $boundSource = 'SOURCE_COMMIT: ${{ steps.source.outputs.commit }}'
+    $sourceArgument = '-SourceCommit\s+"\$\{SOURCE_COMMIT\}"'
+    $artifactArgument = '-ValidationArtifactId\s+"\$\{VALIDATION_ARTIFACT_ID\}"'
+    $archiveArgument = '-PackageRoot\s+"\$\{RUNNER_TEMP\}/release-packages"'
+    $provenance = $steps | Where-Object { (Get-StepField $_ 'id') -ceq 'provenance' }
+    if ((Get-StepField $provenance 'if') -cne $sameRun -or
+        $provenance -cnotmatch [regex]::Escape($artifactScript) -or
+        $provenance -cnotmatch [regex]::Escape($boundSource) -or
+        $provenance -cnotmatch 'CI_RUN_ID: \$\{\{ github\.run_id \}\}' -or
+        $provenance -cnotmatch '-RunId\s+"\$\{CI_RUN_ID\}"' -or $provenance -cnotmatch $sourceArgument) {
+        'gallery: verify the current run before downloading'
+    }
+    $lookup = $steps | Where-Object { (Get-StepField $_ 'id') -ceq 'retained' }
+    if ((Get-StepField $lookup 'if') -cne $retained -or
+        $lookup -cnotmatch [regex]::Escape($artifactScript) -or $lookup -cnotmatch [regex]::Escape($boundSource) -or
+        $lookup -cnotmatch $artifactArgument -or $lookup -cnotmatch $sourceArgument) {
+        'gallery: verify the retained validation run before downloading'
+    }
+
+    $download = @($steps | Where-Object { (Get-StepField $_ 'uses') -match '^actions/download-artifact@' })
+    $bindings = @(
+        'artifact-ids: ${{ steps.retained.outputs.artifact_id || steps.provenance.outputs.artifact_id }}'
+        'run-id: ${{ steps.retained.outputs.run_id || github.run_id }}'
+        "github-token: `${{ inputs.validation_artifact_id && github.token || '' }}"
+        'path: ${{ runner.temp }}/release-packages'
+        'digest-mismatch: error'
+    )
+    if ($download.Count -ne 1) { 'gallery: expected one download step'; return }
+    $missing = @($bindings | Where-Object { $download[0] -cnotmatch ('(?m)^          ' + [regex]::Escape($_) + '$') })
+    $downloadIndex = [array]::IndexOf($steps, $download[0])
+    if ($missing.Count -or $download[0] -cmatch '(?m)^          (repository|name):' -or
+        (Get-StepField $download[0] 'if') -or $downloadIndex -le [array]::IndexOf($steps, $provenance) -or
+        $downloadIndex -le [array]::IndexOf($steps, $lookup)) {
+        'gallery: download the verified artifact from the selected run'
+    }
+
+    $receipt = $steps | Where-Object { (Get-StepField $_ 'name') -ceq 'Verify the retained validation receipt' }
+    $receiptIndex = [array]::IndexOf($steps, $receipt)
+    if ($receiptIndex -le $downloadIndex -or (Get-StepField $receipt 'if') -cne $retained -or
+        $receipt -cnotmatch [regex]::Escape($artifactScript) -or $receipt -cnotmatch [regex]::Escape($boundSource) -or
+        $receipt -cnotmatch $artifactArgument -or $receipt -cnotmatch $sourceArgument -or $receipt -cnotmatch $archiveArgument) {
+        'gallery: verify the retained receipt after downloading'
+    }
+    if ((Get-StepField $receipt 'continue-on-error') -cnotin @($null, 'false')) {
+        'gallery: a failed receipt step must stop the release'
+    }
+
+    $publishers = @($steps | Where-Object { $_ -cmatch '(?m)-File\s+eng/Publish\.ps1\b' })
+    if ($publishers.Count -ne 2 -or [array]::IndexOf($steps, $publishers[0]) -le $receiptIndex -or
+        (Get-StepField $publishers[0] 'if') -or $publishers[0] -cmatch '\s-Publish(?:\s|$)' -or
+        (Get-StepField $publishers[1] 'if') -cne 'inputs.publish' -or $publishers[1] -cnotmatch '\s-Publish(?:\s|$)') {
+        'gallery: validate the downloaded packages before publishing'
+    }
+    foreach ($publisher in $publishers) {
+        if ($publisher -cnotmatch $archiveArgument -or $publisher -cnotmatch $sourceArgument -or
+            $publisher -cnotmatch [regex]::Escape($boundSource) -or $publisher -cnotmatch '-ReleaseTag\s+"\$\{RELEASE_TAG\}"') {
+            'gallery: validate the downloaded packages before publishing'
+            break
+        }
+    }
 }
 
 # Lists each `run` script line as an object with its line number, job, step and text.

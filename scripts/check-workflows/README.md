@@ -18,8 +18,11 @@ It prints each problem and exits 1 when there is one. The rules:
   job cannot break a release unnoticed.
 - The gate needs every job and always runs. The debugging session is pinned to
   a commit, limited to the actor, bounded in time, and only in the matrix.
-- `release.yml` calls the CI of its own commit at scope `full`, from `master`,
-  and takes the packages from that run, not from a run someone passes in.
+- `release.yml` runs on `master`. It calls full CI at its own commit when
+  `validation_artifact_id` is empty. With an artifact ID, it resolves the
+  annotated tag and verifies the retained validation before downloading.
+  Both paths download by verified artifact ID and require a matching digest.
+  The retained receipt is verified before the publisher reads the archives.
 - No `run` line calls `apt` or `apt-get`, and no workflow starts Python or sets
   it up. The shared `apt-get` action runs apt, and `ci.yml` builds tmux with
   `libtmux/setup-tmux`, not `autogen.sh`.

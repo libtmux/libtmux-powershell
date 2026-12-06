@@ -59,12 +59,17 @@ function New-Fixture {
     }
 }
 
-function Get-Receipt($Fixture) {
-    New-ReleaseReceipt -Run $Fixture.Run -Jobs $Fixture.Jobs -Artifacts $Fixture.Artifacts -SourceCommit $source -RunId $runId
+function Get-Receipt($Fixture, [long] $ValidationArtifactId) {
+    $arguments = @{
+        Run = $Fixture.Run; Jobs = $Fixture.Jobs; Artifacts = $Fixture.Artifacts
+        SourceCommit = $source; RunId = $runId
+    }
+    if ($ValidationArtifactId) { $arguments.ValidationArtifactId = $ValidationArtifactId }
+    New-ReleaseReceipt @arguments
 }
 
-function Assert-Refused([string] $Pattern, $Fixture, [string] $Label) {
-    try { $null = Get-Receipt $Fixture } catch [InvalidOperationException] {
+function Assert-Refused([string] $Pattern, $Fixture, [string] $Label, [long] $ValidationArtifactId) {
+    try { $null = Get-Receipt $Fixture -ValidationArtifactId $ValidationArtifactId } catch [InvalidOperationException] {
         Assert-That ($_.Exception.Message -cmatch $Pattern) "$Label was refused for the wrong reason: $($_.Exception.Message)"
         return
     }
@@ -170,4 +175,214 @@ $fixture = New-Fixture
 $fixture.Jobs.jobs[0].status = 'in_progress'
 $fixture.Jobs.jobs[0].conclusion = $null
 Assert-Refused 'Linux jobs' $fixture 'A called job that has not finished'
-'PASS release artifact provenance accepts a trusted run and refuses each way to fail'
+
+function New-ValidationFixture {
+    $fixture = New-Fixture
+    $fixture.Run.status = 'completed'
+    $fixture.Run.conclusion = 'success'
+    $fixture.Run.referenced_workflows = @(@{
+            path = "$repository/.github/workflows/ci.yml@$source"; sha = $source; ref = 'refs/heads/master'
+        })
+    $gallery = $fixture.Jobs.jobs[-1]
+    $gallery.status = 'completed'
+    $gallery.conclusion = 'success'
+    $gallery.steps = @(
+        @{ name = 'Resolve the tested package source'; status = 'completed'; conclusion = 'success' }
+        @{ name = 'Verify the source, Linux gates and package artifact'; status = 'completed'; conclusion = 'success' }
+        @{ name = 'Validate the preserved package archives without uploading'; status = 'completed'; conclusion = 'success' }
+        @{ name = 'Publish core, then workspace'; status = 'completed'; conclusion = 'skipped' }
+        @{
+            name = 'Preserve release receipts and package archives'; status = 'completed'; conclusion = 'success'
+            started_at = [datetime] '2026-12-05T23:07:34Z'; completed_at = [datetime] '2026-12-05T23:07:35Z'
+        }
+    )
+    $artifact = Copy-Deep $fixture.Artifacts.artifacts[0]
+    $artifact.id = 901
+    $artifact.name = "gallery-release-$runId"
+    $artifact.digest = 'sha256:' + ('d' * 64)
+    $artifact.created_at = [datetime] '2026-12-05T23:07:35Z'
+    $fixture.Artifacts.artifacts = @($artifact)
+    return $fixture
+}
+
+# Validation can outlive its original package artifact.
+$fixture = New-ValidationFixture
+$validation = Get-Receipt $fixture -ValidationArtifactId 901
+Assert-That ($validation.artifactId -eq 901 -and $validation.artifactName -ceq "gallery-release-$runId" -and
+    $validation.artifactDigest -ceq ('sha256:' + ('d' * 64))) 'The completed validation did not select its retained archive.'
+$archived = Get-Receipt (New-Fixture)
+Assert-RetainedReleaseEvidence -Provenance $archived -Validation $validation -Artifacts $fixture.Artifacts
+
+# A successful rerun at the approved source still needs approval of its own archive.
+$rerun = New-ValidationFixture
+$rerun.Run.run_attempt = 2
+foreach ($job in $rerun.Jobs.jobs) {
+    $job.run_attempt = 2
+    $job.id += 1000
+}
+$upload = $rerun.Jobs.jobs[-1].steps[-1]
+$upload.started_at = $upload.started_at.AddHours(1)
+$upload.completed_at = $upload.completed_at.AddHours(1)
+$rerun.Artifacts.artifacts[0].id = 902
+$rerun.Artifacts.artifacts[0].digest = 'sha256:' + ('e' * 64)
+$rerun.Artifacts.artifacts[0].created_at = $upload.completed_at
+$replacement = Get-Receipt $rerun -ValidationArtifactId 902
+Assert-That ($replacement.runId -eq $runId -and $replacement.sourceCommit -ceq $source -and
+    $replacement.runAttempt -eq 2 -and $replacement.artifactId -eq 902) 'The rerun must itself be eligible.'
+Assert-Refused 'approved validation artifact' $rerun 'The replacement archive for the same run and source' `
+    -ValidationArtifactId 901
+
+# Prove that partial, stale, untrusted and publishing runs cannot supply a retained archive.
+$cases = [ordered]@{
+    WrongRun         = { param($f) $f.Run.id = 999 }
+    WrongSource      = { param($f) $f.Run.head_sha = 'e' * 40 }
+    WrongWorkflow    = { param($f) $f.Run.referenced_workflows[0].sha = 'e' * 40 }
+    WrongAttempt     = { param($f) $f.Run.run_attempt = 2 }
+    FailedRun        = { param($f) $f.Run.conclusion = 'failure' }
+    MissingJob       = { param($f) $f.Jobs.jobs.RemoveAt(1); $f.Jobs.total_count-- }
+    NoValidation     = { param($f) $f.Jobs.jobs[-1].steps[2].conclusion = 'skipped' }
+    Published        = { param($f) $f.Jobs.jobs[-1].steps[3].conclusion = 'success' }
+    ExpiredArchive   = { param($f) $f.Artifacts.artifacts[0].expired = $true }
+    StaleArchive     = { param($f) $f.Artifacts.artifacts[0].created_at = [datetime] '2026-12-05T23:07:33Z' }
+    LateArchive      = { param($f) $f.Artifacts.artifacts[0].created_at = [datetime] '2026-12-05T23:07:36Z' }
+    MissingTime      = { param($f) $f.Artifacts.artifacts[0].created_at = $null }
+    DuplicateArchive = {
+        param($f)
+        $item = Copy-Deep $f.Artifacts.artifacts[0]
+        $item.id = 902
+        $f.Artifacts.artifacts += $item
+        $f.Artifacts.total_count++
+    }
+}
+foreach ($kind in $cases.Keys) {
+    $fixture = New-ValidationFixture
+    & $cases[$kind] $fixture
+    Assert-Refused 'Release run|Linux jobs|validation step|package artifact' $fixture $kind -ValidationArtifactId 901
+}
+
+$fixture = New-ValidationFixture
+$validation = Get-Receipt $fixture -ValidationArtifactId 901
+$cases = [ordered]@{
+    OtherRun     = { param($p) $p.runId = 999 }
+    OtherSource  = { param($p) $p.sourceCommit = 'e' * 40 }
+    OtherAttempt = { param($p) $p.runAttempt = 2 }
+    MissingJob   = { param($p) $p.jobs = @($p.jobs | Select-Object -Skip 1) }
+    OtherJobId   = { param($p) $p.jobs[1].id = 999 }
+    BadDigest    = { param($p) $p.artifactDigest = 'bad' }
+}
+foreach ($kind in $cases.Keys) {
+    $provenance = Copy-Deep $archived
+    & $cases[$kind] $provenance
+    $refused = $false
+    try { Assert-RetainedReleaseEvidence -Provenance $provenance -Validation $validation -Artifacts $fixture.Artifacts }
+    catch [InvalidOperationException] { $refused = $_.Exception.Message -cmatch 'Retained release provenance' }
+    Assert-That $refused "Archived provenance case $kind was not refused."
+}
+
+# A present original artifact must agree with its recorded identity, even when expired.
+$original = (New-Fixture).Artifacts.artifacts[0]
+$original.expired = $true
+$fixture.Artifacts.artifacts += $original
+$fixture.Artifacts.total_count++
+Assert-RetainedReleaseEvidence -Provenance $archived -Validation $validation -Artifacts $fixture.Artifacts
+$original.digest = 'sha256:' + ('c' * 64)
+$refused = $false
+try { Assert-RetainedReleaseEvidence -Provenance $archived -Validation $validation -Artifacts $fixture.Artifacts }
+catch [InvalidOperationException] { $refused = $_.Exception.Message -cmatch 'Retained release provenance' }
+Assert-That $refused 'A different original archive digest was accepted as retained evidence.'
+
+
+# The command looks up the immutable ID before consulting the run or writing outputs.
+$entry = Join-Path $PSScriptRoot '../ReleaseArtifacts.ps1'
+$source = & git -C (Join-Path $PSScriptRoot '../../..') rev-parse HEAD
+Assert-That ($LASTEXITCODE -eq 0 -and $source -cmatch '^[0-9a-f]{40}\z') 'The fixture needs the checked-out source commit.'
+$fixture = New-ValidationFixture
+$lookup = 'actions/artifacts/901'
+$runPath = "actions/runs/$runId"
+$jobsPath = "$runPath/attempts/1/jobs?per_page=100"
+$listPath = "$runPath/artifacts?per_page=100"
+$readOrder = @($lookup, $runPath, $jobsPath, $listPath)
+$replies = @{
+    $lookup   = $fixture.Artifacts.artifacts[0]
+    $runPath  = $fixture.Run
+    $jobsPath = $fixture.Jobs
+    $listPath = $fixture.Artifacts
+}
+$api = @{ replies = @{}; reads = [Collections.Generic.List[string]]::new() }
+$stub = {
+    param([string] $Uri, [hashtable] $Headers, [int] $TimeoutSec)
+    $prefix = 'https://api.github.com/repos/libtmux/libtmux-powershell/'
+    if (!$Uri.StartsWith($prefix, [StringComparison]::Ordinal) -or
+        $Headers.Authorization -cne 'Bearer fixture-token' -or $TimeoutSec -le 0) { throw 'Unexpected API call.' }
+    $endpoint = $Uri.Substring($prefix.Length)
+    $api.reads.Add($endpoint)
+    if (!$api.replies.Contains($endpoint)) { throw [InvalidOperationException]::new('Fixture HTTP 404') }
+    @{ Content = ConvertTo-Json -InputObject $api.replies[$endpoint] -Depth 15 }
+}.GetNewClosure()
+
+$directory = [IO.Directory]::CreateTempSubdirectory('libtmux-artifact-approval-').FullName
+$output = Join-Path $directory 'github-output'
+$previousToken = $env:GH_TOKEN
+$previousRequest = Get-Item Function:global:Invoke-WebRequest -ErrorAction SilentlyContinue
+$previousError = [Console]::Error
+$errors = [IO.StringWriter]::new()
+try {
+    $env:GH_TOKEN = 'fixture-token'
+    Set-Item Function:global:Invoke-WebRequest $stub
+    [Console]::SetError($errors)
+    $api.replies = Copy-Deep $replies
+    $null = & $entry -ValidationArtifactId 901 -SourceCommit $source -GithubOutput $output
+    Assert-That (([IO.File]::ReadAllText($output)) -ceq "artifact_id=901`nrun_id=$runId`n") 'The selected IDs were lost.'
+    Assert-That (($api.reads -join '|') -ceq ($readOrder -join '|')) 'Artifact lookup must precede run validation.'
+
+    $stored = Get-Receipt (New-Fixture)
+    $stored | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $directory 'release-provenance.json')
+    $api.reads.Clear()
+    $result = & $entry -ValidationArtifactId 901 -SourceCommit $source -PackageRoot $directory
+    Assert-That ($result -clike 'PASS retained release provenance*') 'Verification lost its approval binding.'
+    Assert-That (($api.reads -join '|') -ceq ($readOrder -join '|')) 'Verification must also resolve the approved artifact.'
+
+    $cases = [ordered]@{
+        WrongId      = { param($r) $r[$lookup].id = 902; 'requested approved validation artifact ID' }
+        MissingId    = { param($r) $r[$lookup].Remove('id'); 'requested approved validation artifact ID' }
+        DeletedId    = { param($r) $r.Remove($lookup); 'Fixture HTTP 404' }
+        MissingRunId = { param($r) $r[$lookup].workflow_run.Remove('id'); 'positive GitHub Actions run ID' }
+        TextRunId    = { param($r) $r[$lookup].workflow_run.id = [string] $runId; 'positive GitHub Actions run ID' }
+        ZeroRunId    = { param($r) $r[$lookup].workflow_run.id = 0; 'positive GitHub Actions run ID' }
+        NoMembership = { param($r) $r[$listPath] = @{ total_count = 0; artifacts = @() }; 'package artifact' }
+    }
+    foreach ($kind in $cases.Keys) {
+        $api.replies = Copy-Deep $replies
+        $expected = & $cases[$kind] $api.replies
+        $expectedReads = if ($kind -ceq 'NoMembership') { $readOrder } else { @($lookup) }
+        $api.reads.Clear()
+        $null = $errors.GetStringBuilder().Clear()
+        [IO.File]::WriteAllText($output, "sentinel`n")
+        $null = & $entry -ValidationArtifactId 901 -SourceCommit $source -GithubOutput $output
+        Assert-That ($LASTEXITCODE -eq 1 -and $errors.ToString().Contains($expected)) "$kind must refuse the approved ID."
+        Assert-That (($api.reads -join '|') -ceq ($expectedReads -join '|')) "$kind read unrelated evidence."
+        Assert-That (([IO.File]::ReadAllText($output)) -ceq "sentinel`n") "$kind wrote workflow outputs."
+    }
+
+    # The live release still receives its port-package receipt through -RunId.
+    $fresh = New-Fixture
+    $api.replies = @{ $runPath = $fresh.Run; $jobsPath = $fresh.Jobs; $listPath = $fresh.Artifacts }
+    $api.reads.Clear()
+    [IO.File]::WriteAllText($output, '')
+    $receiptPath = Join-Path $directory 'fresh-provenance.json'
+    $null = & $entry -RunId $runId -SourceCommit $source -Output $receiptPath -GithubOutput $output
+    $written = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+    Assert-That ($written.artifactId -eq 789 -and ([IO.File]::ReadAllText($output)) -ceq "artifact_id=789`n") `
+        'The current release lost its package receipt.'
+    Assert-That (($api.reads -join '|') -ceq ((@($runPath, $jobsPath, $listPath)) -join '|')) `
+        'The current release should read its own run directly.'
+} finally {
+    [Console]::SetError($previousError)
+    $errors.Dispose()
+    Remove-Item Function:global:Invoke-WebRequest -ErrorAction SilentlyContinue
+    if ($previousRequest) { Set-Item Function:global:Invoke-WebRequest $previousRequest.ScriptBlock }
+    $env:GH_TOKEN = $previousToken
+    Remove-Item -LiteralPath $directory -Recurse -Force
+}
+
+'PASS release artifact provenance accepts trusted active and retained validations and refuses invalid evidence'

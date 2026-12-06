@@ -22,8 +22,8 @@ function Assert-Empty($Problems, [string] $Label) {
 }
 
 # Replaces the first occurrence of `Old` and requires the named problem.
-function Assert-Mutation([string] $Text, [string] $Old, [string] $New, [string] $Expected, [string] $Check = 'ci') {
-    $at = $Text.IndexOf($Old, [StringComparison]::Ordinal)
+function Assert-Mutation([string] $Text, [string] $Old, [string] $New, [string] $Expected, [string] $Check = 'ci', [int] $Start = 0) {
+    $at = $Text.IndexOf($Old, $Start, [StringComparison]::Ordinal)
     Assert-That ($at -ge 0) "The mutation must change the workflow: $Old"
     $changed = $Text.Remove($at, $Old.Length).Insert($at, $New)
     $problems = if ($Check -ceq 'ci') { @(Test-CiWorkflow $changed $manifest) } else { @(Test-ReleaseWorkflow $changed) }
@@ -112,19 +112,63 @@ Assert-CiMutation "  cancel-in-progress: true`n" "  cancel-in-progress: false`n"
 Assert-That (@(Test-CiWorkflow $ci.Replace("  reject:`n", "  rejected:`n") $manifest) -contains 'reject: missing job') `
     'A removed job passed.'
 
-# release.yml proves the full set itself.
+# Same-run validation requires successful full CI. Promotion selects a retained
+# artifact and waits for CI to be skipped.
 Assert-Empty (Test-ReleaseWorkflow $release) 'release.yml'
 Assert-ReleaseMutation 'uses: ./.github/workflows/ci.yml' 'uses: libtmux/other/.github/workflows/ci.yml@v1' 'must call the CI workflow of this commit'
 Assert-ReleaseMutation "      scope: full`n" "      scope: edges`n" 'at scope full'
 Assert-ReleaseMutation "  ci:`n" "  ci:`n    name: tests`n" 'must keep the name'
-Assert-ReleaseMutation "    needs: ci`n" "    needs: []`n" 'it must wait for the CI it called'
-Assert-ReleaseMutation "      release_tag:`n" "      ci_run_id:`n        required: true`n        type: string`n      release_tag:`n" 'must not take the ID'
-Assert-ReleaseMutation '          artifact-ids:' "          run-id: 1`n          artifact-ids:" 'must come from this run'
-Assert-ReleaseMutation 'CI_RUN_ID: ${{ github.run_id }}' 'CI_RUN_ID: ${{ inputs.release_tag }}' 'must read this run'
-Assert-ReleaseMutation '-Commit "${GITHUB_SHA}"' '-Commit "${RELEASE_TAG}"' 'must name the commit that was tested'
-Assert-ReleaseMutation 'scripts/release-source/ReleaseSource.ps1' 'scripts/release-source/Other.ps1' 'must name the commit that was tested'
-Assert-That (@(@(Test-ReleaseWorkflow ($release + "`n# git merge-base --is-ancestor`n")) -match 'a release tag may not be an ancestor').Count -gt 0) 'A tag that may be an ancestor passed.'
-Assert-ReleaseMutation "  ci:`n    if: github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master'`n" "  ci:`n" 'ci: a release runs from master only'
+Assert-ReleaseMutation "    needs: ci`n" "    needs: []`n" 'must wait for CI'
+Assert-ReleaseMutation "      validation_artifact_id:`n" "      ci_run_id:`n" 'may not accept a generic CI run'
+Assert-ReleaseMutation "      validation_artifact_id:`n" "      validation_run_id:`n" 'may not accept a generic CI run'
+Assert-ReleaseMutation "      validation_artifact_id:`n" "      previous_run:`n" 'validation_artifact_id must be an optional string'
+$master = "github.repository == 'libtmux/libtmux-powershell' && github.ref == 'refs/heads/master'"
+Assert-ReleaseMutation "$master && inputs.validation_artifact_id == ''" $master 'full CI runs on master only without a validation artifact'
+Assert-ReleaseMutation "refs/heads/master' && inputs.validation_artifact_id == ''" "refs/heads/dev' && inputs.validation_artifact_id == ''" 'full CI runs on master only without a validation artifact'
+Assert-ReleaseMutation "!cancelled() && $master" $master 'gallery: require successful full CI or a selected validation artifact'
+Assert-ReleaseMutation "needs.ci.result == 'success'" "needs.ci.result != 'failure'" 'gallery: require successful full CI or a selected validation artifact'
+Assert-ReleaseMutation "needs.ci.result == 'skipped'" "needs.ci.result == 'failure'" 'gallery: require successful full CI or a selected validation artifact'
+
+# Resolve the approved commit from the current run or the historical tag.
+Assert-ReleaseMutation 'VALIDATION_ARTIFACT_ID: ${{ inputs.validation_artifact_id }}' 'VALIDATION_ARTIFACT_ID: ${{ github.run_id }}' 'gallery: resolve the tested commit through the release source script'
+Assert-ReleaseMutation 'SOURCE_COMMIT: ${{ steps.source.outputs.commit }}' "SOURCE_COMMIT: `${{ steps.source.outputs.commit }}`n          VALIDATION_ARTIFACT_ID: `${{ github.run_id }}" 'gallery: resolve the tested commit through the release source script'
+Assert-ReleaseMutation '@{ FromTag = $true }' '@{ Commit = $env:GITHUB_SHA }' 'gallery: resolve the tested commit through the release source script'
+Assert-ReleaseMutation '@{ Commit = $env:GITHUB_SHA }' '@{ Commit = $env:RELEASE_TAG }' 'gallery: resolve the tested commit through the release source script'
+Assert-ReleaseMutation 'ReleaseSource.ps1 @selection' 'ReleaseSource.ps1' 'gallery: resolve the tested commit through the release source script'
+
+# Both branches must validate the chosen source and run before transferring
+# packages. The transfer consumes only those verified IDs.
+Assert-ReleaseMutation 'CI_RUN_ID: ${{ github.run_id }}' 'CI_RUN_ID: ${{ inputs.validation_artifact_id }}' 'gallery: verify the current run before downloading'
+Assert-ReleaseMutation "id: provenance`n        if: inputs.validation_artifact_id == ''" "id: provenance`n        if: inputs.validation_artifact_id != ''" 'gallery: verify the current run before downloading'
+Assert-ReleaseMutation "id: retained`n        if: inputs.validation_artifact_id != ''" "id: retained`n        if: inputs.validation_artifact_id == ''" 'gallery: verify the retained validation run before downloading'
+Assert-ReleaseMutation '-ValidationArtifactId "${VALIDATION_ARTIFACT_ID}"' '-ValidationArtifactId "${CI_RUN_ID}"' 'gallery: verify the retained validation run before downloading'
+Assert-ReleaseMutation 'artifact-ids: ${{ steps.retained.outputs.artifact_id || steps.provenance.outputs.artifact_id }}' 'artifact-ids: ${{ steps.provenance.outputs.artifact_id }}' 'gallery: download the verified artifact from the selected run'
+Assert-ReleaseMutation 'run-id: ${{ steps.retained.outputs.run_id || github.run_id }}' 'run-id: ${{ github.run_id }}' 'gallery: download the verified artifact from the selected run'
+Assert-ReleaseMutation 'digest-mismatch: error' 'digest-mismatch: warn' 'gallery: download the verified artifact from the selected run'
+Assert-ReleaseMutation "github-token: `${{ inputs.validation_artifact_id && github.token || '' }}" 'github-token: ${{ github.token }}' 'gallery: download the verified artifact from the selected run'
+$download = [regex]::Match($release, '(?m)^      - uses: actions/download-artifact@[^\r\n]+').Value
+Assert-ReleaseMutation $download "$download`n$download" 'gallery: expected one download step'
+Assert-ReleaseMutation 'digest-mismatch: error' "digest-mismatch: error`n          repository: another/project" 'gallery: download the verified artifact from the selected run'
+
+$lookupFlags = '-ValidationArtifactId "${VALIDATION_ARTIFACT_ID}" -SourceCommit "${SOURCE_COMMIT}"'
+$reordered = '-SourceCommit "${SOURCE_COMMIT}" -ValidationArtifactId "${VALIDATION_ARTIFACT_ID}"'
+Assert-That ($release.Contains($lookupFlags)) 'The flags must be present before changing their order.'
+Assert-Empty (Test-ReleaseWorkflow ($release.Replace($lookupFlags, $reordered))) 'reordered artifact lookup flags'
+
+# A validation run keeps the step names inspected when its artifact is reused.
+$resolveLabel = 'Resolve the tested package source'
+$preserveLabel = 'Preserve release receipts and package archives'
+Assert-ReleaseMutation "name: $resolveLabel" 'name: Resolve the tag' "gallery: expected one validation step named '$resolveLabel'"
+Assert-ReleaseMutation "name: $preserveLabel" 'name: Keep the archives' "gallery: expected one validation step named '$preserveLabel'"
+
+# Verify the downloaded retained receipt before the publisher can use it.
+$receiptStart = $release.IndexOf('      - name: Verify the retained validation receipt', [StringComparison]::Ordinal)
+Assert-That ($receiptStart -gt 0) 'The retained receipt step is missing.'
+Assert-Mutation $release '-ValidationArtifactId "${VALIDATION_ARTIFACT_ID}"' '-ValidationArtifactId "${CI_RUN_ID}"' 'gallery: verify the retained receipt after downloading' 'release' $receiptStart
+Assert-Mutation $release '-PackageRoot "${RUNNER_TEMP}/release-packages"' '-PackageRoot "${RUNNER_TEMP}/other-packages"' 'gallery: verify the retained receipt after downloading' 'release' $receiptStart
+Assert-ReleaseMutation 'name: Verify the retained validation receipt' "name: Verify the retained validation receipt`n        continue-on-error: true" 'gallery: a failed receipt step must stop the release'
+Assert-ReleaseMutation 'if: inputs.publish' 'if: always()' 'gallery: validate the downloaded packages before publishing'
+Assert-ReleaseMutation '-SourceCommit "${SOURCE_COMMIT}" -ReleaseTag "${RELEASE_TAG}"' '-SourceCommit "${GITHUB_SHA}"' 'gallery: validate the downloaded packages before publishing'
 
 # No run line calls apt or apt-get; the shared action does.
 Assert-That (@(Get-RawAptProblem 'ci.yml' $ci).Count -eq 0) 'ci.yml calls apt directly.'

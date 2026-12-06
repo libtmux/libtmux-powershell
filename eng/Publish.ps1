@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)] [string] $PackageRoot,
     [Parameter(Mandatory)] [string] $SourceCommit,
-    [switch] $Publish
+    [switch] $Publish,
+    [string] $ReleaseTag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -147,6 +148,9 @@ try {
     $moduleVersion = $approved.ModuleVersion
     $prerelease = $approved.Prerelease
     $version = $approved.PackageVersion
+    if ($ReleaseTag -and $ReleaseTag -cne "v$version") {
+        throw "Release tag does not match the approved package version. Use 'v$version'."
+    }
     if ($provenance.schemaVersion -ne 1 -or $provenance.repository -cne 'libtmux/libtmux-powershell' -or
         $provenance.workflowPath -cne '.github/workflows/ci.yml' -or $provenance.artifactName -cne 'port-package' -or
         $provenance.runId -le 0 -or $provenance.runAttempt -le 0 -or $provenance.artifactId -le 0 -or

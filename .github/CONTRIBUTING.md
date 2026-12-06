@@ -504,15 +504,11 @@ runner builds anything.
 
 ## Gallery releases
 
-The [release workflow](workflows/release.yml) publishes the two module
-archives that Linux CI tested. It does not build or repackage them. A push
-runs only the oldest and newest tmux, so the release calls the
-[CI workflow](workflows/ci.yml) at `scope=full` itself and publishes the
-archives that run produced; no earlier run has to be found or passed in.
-Before it publishes, the workflow validates that its own run and the archives
-belong to the selected source commit, and that the called CI has every job of
-the whole table, tmux master and the refusal jobs. A run of the CI workflow
-dispatched by hand cannot stand in for it.
+The [release workflow](workflows/release.yml) publishes the two archives that
+Linux CI tested. By default it calls the [CI workflow](workflows/ci.yml) at
+`scope=full` on the selected `master` commit. This covers the supported tmux
+table, tmux master, the refusal jobs and the aggregate gate. A successful
+validation retains the archives, their hashes and the CI receipt for 30 days.
 
 Each module archive carries its own `CHANGELOG.md`, and the publisher refuses
 an archive without it, or one whose release notes do not link it. Before a
@@ -543,20 +539,31 @@ $ gh workflow run release.yml \
     --field publish=false
 ```
 
-After reviewing the successful validation, use the same command with
-`publish=true` to publish. This runs the whole CI again and publishes the
-archives of that run. It uploads `LibTmux` first, verifies its public
-package, then uploads `LibTmux.Workspace`. The workflow uses the repository
-Actions secret `PSGALLERY_API_KEY` only in that step. macOS is advisory;
-the called CI, with every cell of the full-scope matrix, the refusal jobs and
-the aggregate gate, must pass.
+Open the completed validation on GitHub and copy the numeric artifact ID
+from the `gallery-release-<run-id>` download link. Set
+`VALIDATION_ARTIFACT_ID` to that ID. Supply it with the annotated tag to
+publish the same archive bytes, even if `master` has advanced:
 
-Publication is separate for each module. A failed second upload leaves
-the first module published. Check the receipt before dispatching again: each
-dispatch builds its own archives, existing packages must match the tested
-payload, and only missing packages are uploaded. A differing payload under the
-same version is rejected. Release artifacts retain the source, CI run and
-package hashes.
+```console
+$ gh workflow run release.yml \
+    --repo libtmux/libtmux-powershell \
+    --ref master \
+    --field validation_artifact_id="$VALIDATION_ARTIFACT_ID" \
+    --field release_tag="$RELEASE_TAG" \
+    --field publish=true
+```
+
+Use `publish=false` with the same inputs to check the retained archives. The
+artifact must come from a successful full release validation with upload
+skipped. The tag must match its source and package version. An expired or
+replaced artifact fails validation. Omitting the artifact ID starts a fresh
+full validation at the dispatch commit.
+
+The workflow uploads `LibTmux`, checks its public payload, then uploads
+`LibTmux.Workspace`. Only this step receives the repository Actions secret
+`PSGALLERY_API_KEY`. If publication stops partway, check the receipt and
+dispatch the workflow again with the same artifact ID and tag. It checks the
+payload of any existing package and uploads the missing package.
 
 The publisher's local entrypoint is `eng/Publish.ps1`; omitting `-Publish`
 validates an artifact directory without network access or credentials.
