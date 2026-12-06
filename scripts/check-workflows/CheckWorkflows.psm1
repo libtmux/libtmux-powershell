@@ -71,8 +71,8 @@ function Get-DebugSessionProblem([string] $Text, $Jobs) {
     if ((Get-JobField $Jobs['matrix'] 'timeout-minutes') -cne "`${{ matrix.tmate == 'off' && 20 || 50 }}") {
         $problems.Add('matrix: the job must cap its time and give the debugging leg more')
     }
-    if (!$Jobs['plan'].Contains('TMATE: ${{ inputs.tmate }}') -or !$Jobs['plan'].Contains('-Tmate "${TMATE}"')) {
-        $problems.Add('plan: must pass the tmate input through env')
+    if (!$Jobs['port'].Contains('TMATE: ${{ inputs.tmate }}') -or !$Jobs['port'].Contains('-Tmate "${TMATE}"')) {
+        $problems.Add('port: must pass the tmate input through env')
     }
     $problems.ToArray()
 }
@@ -81,14 +81,15 @@ function Get-DebugSessionProblem([string] $Text, $Jobs) {
 function Test-CiWorkflow([string] $Text, $Manifest = (Read-MatrixManifest)) {
     $problems = [Collections.Generic.List[string]]::new()
     $jobs = Get-WorkflowJobs $Text
-    foreach ($needed in 'plan', 'port', 'matrix', 'reject', 'reject-old-daemon', 'gate') {
+    foreach ($needed in 'port', 'matrix', 'reject', 'reject-old-daemon', 'gate') {
         if (!$jobs.Contains($needed)) { $problems.Add("${needed}: missing job") }
     }
     if ($problems.Count) { return $problems.ToArray() }
     $full = New-MatrixPlan -Manifest $Manifest -EventName workflow_dispatch -Scope full
+    if (@($full.reject).Count -gt 2) { $problems.Add("reject: workflow provides 2 slots, plan has $(@($full.reject).Count)") }
+    if (@($full.old_daemon).Count -gt 2) { $problems.Add("reject-old-daemon: workflow provides 2 slots, plan has $(@($full.old_daemon).Count)") }
 
     $names = [ordered]@{
-        'plan'                              = Get-JobField $jobs['plan'] 'name'
         'build and pack PowerShell modules' = Get-JobField $jobs['port'] 'name'
         'powershell gate'                   = Get-JobField $jobs['gate'] 'name'
     }
@@ -97,37 +98,46 @@ function Test-CiWorkflow([string] $Text, $Manifest = (Read-MatrixManifest)) {
     }
     $rendered = [Collections.Generic.List[string]]::new()
     $rendered.AddRange([string[]] @($names.Values | ForEach-Object { "$_" }))
-    $lanes = [ordered]@{ 'matrix' = $full.matrix.include; 'reject' = $full.reject; 'reject-old-daemon' = $full.old_daemon }
-    foreach ($job in $lanes.Keys) {
-        $template = Get-JobField $jobs[$job] 'name'
-        if (!$template) { $template = '' }
-        foreach ($cell in $lanes[$job]) { $rendered.Add((Expand-MatrixName $template $cell)) }
-    }
+    $matrixTemplate = Get-JobField $jobs['matrix'] 'name'
+    if (!$matrixTemplate) { $matrixTemplate = '' }
+    foreach ($cell in $full.matrix.include) { $rendered.Add((Expand-MatrixName $matrixTemplate $cell)) }
+    if (@($full.reject).Count) { $rendered.Add((Get-JobField $jobs['reject'] 'name')) }
+    if (@($full.old_daemon).Count) { $rendered.Add((Get-JobField $jobs['reject-old-daemon'] 'name')) }
     $caller = "$(Get-CallerJobName) / "
     $got = @($rendered | ForEach-Object { "$caller$_" })
     $required = @(Get-RequiredJobs)
     $drift = @(Compare-Object $got $required -CaseSensitive | ForEach-Object { $_.InputObject } | Sort-Object)
     if ($drift.Count) { $problems.Add("job names differ from the release gate's job set: $($drift -join ', ')") }
 
-    $sources = [ordered]@{
-        'matrix'            = 'matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}'
-        'reject'            = 'matrix: ${{ fromJSON(needs.plan.outputs.reject) }}'
-        'reject-old-daemon' = 'matrix: ${{ fromJSON(needs.plan.outputs.old_daemon) }}'
+    if (!$jobs['matrix'].Contains('matrix: ${{ fromJSON(needs.port.outputs.matrix) }}')) {
+        $problems.Add('matrix: the legs must come from the plan')
     }
-    foreach ($job in $sources.Keys) {
-        if (!$jobs[$job].Contains($sources[$job])) { $problems.Add("${job}: the legs must come from the plan") }
-        if ((Get-JobField $jobs[$job] 'needs') -cne '[plan, port]') { $problems.Add("${job}: needs must be [plan, port]") }
+    if (!$jobs['reject'].Contains('PlanMatrix.ps1 reject') -or !$jobs['reject'].Contains('REJECT_JSON: ${{ needs.port.outputs.reject }}')) {
+        $problems.Add('reject: the legs must come from the plan')
     }
-    if ((Get-JobField $jobs['port'] 'needs') -cne 'plan') { $problems.Add('port: needs must be plan') }
-    foreach ($pair in @(@('reject', 'run_reject'), @('reject-old-daemon', 'run_old_daemon'))) {
-        if ((Get-JobField $jobs[$pair[0]] 'if') -cne "needs.plan.outputs.$($pair[1]) == 'true'") {
+    if (!$jobs['reject-old-daemon'].Contains('PlanMatrix.ps1 old-daemon') -or !$jobs['reject-old-daemon'].Contains('OLD_DAEMON_JSON: ${{ needs.port.outputs.old_daemon }}')) {
+        $problems.Add('reject-old-daemon: the legs must come from the plan')
+    }
+    foreach ($job in 'matrix', 'reject', 'reject-old-daemon') {
+        if ((Get-JobField $jobs[$job] 'needs') -cne 'port') { $problems.Add("${job}: needs must be port") }
+    }
+    $internalOutputs = @('expected_jobs', 'scope', 'edge_tmux_0', 'edge_tmux_0_commit', 'edge_tmux_1', 'edge_tmux_1_commit')
+    foreach ($outputKey in @((Get-PlanOutputs $full).Keys | Where-Object { $_ -cnotin $internalOutputs })) {
+        $decl = "      ${outputKey}: `${{ steps.plan.outputs.${outputKey} }}"
+        if (!$jobs['port'].Contains($decl)) { $problems.Add("port: must declare output '$outputKey'") }
+    }
+    if ($null -ne (Get-JobField $jobs['port'] 'needs')) { $problems.Add('port: must not wait on another job') }
+    if (!$jobs['port'].Contains('PlanMatrix.ps1 plan') -or !$jobs['port'].Contains('PlanMatrix.ps1 edges')) {
+        $problems.Add('port: must run the planner and edge matrix')
+    }
+    foreach ($pair in @(@('matrix', 'run_matrix'), @('reject', 'run_reject'), @('reject-old-daemon', 'run_old_daemon'))) {
+        if ((Get-JobField $jobs[$pair[0]] 'if') -cne "needs.port.outputs.$($pair[1]) == 'true'") {
             $problems.Add("$($pair[0]): if must be the plan's $($pair[1]) output")
         }
     }
-    if ($null -ne (Get-JobField $jobs['matrix'] 'if')) { $problems.Add('matrix: if may not skip a leg') }
 
-    if ((Get-JobField $jobs['gate'] 'needs') -cne '[plan, port, matrix, reject, reject-old-daemon]') {
-        $problems.Add('gate: needs must list the plan, the build, the matrix and both lanes')
+    if ((Get-JobField $jobs['gate'] 'needs') -cne '[port, matrix, reject, reject-old-daemon]') {
+        $problems.Add('gate: needs must list the build, the matrix and both lanes')
     }
     if ((Get-JobField $jobs['gate'] 'if') -cne 'always()') { $problems.Add('gate: if must be always()') }
     if (!$jobs['gate'].Contains('PlanMatrix.ps1 gate') -or !$jobs['gate'].Contains('NEEDS: ${{ toJSON(needs) }}')) {

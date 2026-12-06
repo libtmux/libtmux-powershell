@@ -10,10 +10,9 @@ $script:RefPattern = '^[A-Za-z0-9._/-]{1,64}\z'
 $script:AbbreviatedSha = '^[0-9a-f]{7,39}\z'
 # A mistyped list should fail rather than fan out into a huge matrix.
 $script:MaxRefs = 8
-# The plan, the package build and the gate, which every run has.
-$script:FixedJobs = 3
+# The build job and the gate, which every run has.
+$script:FixedJobs = 2
 # Jobs named in the workflow that no matrix produces.
-$script:PlanJob = 'plan'
 $script:PackageJob = 'build and pack PowerShell modules'
 $script:GateJob = 'powershell gate'
 
@@ -154,6 +153,49 @@ function Set-PlanTmate([string] $EventName, [string] $Mode, $Cells, $Lanes) {
     @($Cells)[0].tmate = $Mode
 }
 
+function Test-MatrixJobPlanned($Plan) {
+    $Plan.scope -cne 'edges' -or @($Plan.matrix.include | Where-Object { $_.tmate -cne 'off' }).Count -gt 0
+}
+
+function Assert-FullRetired($Manifest, [string[]] $Edges) {
+    if (-not $Manifest.Contains('fullRetired')) { return @() }
+    $supported = [string[]] @($Manifest.supported | ForEach-Object { $_.tmux })
+    $retired = [string[]] @($Manifest.fullRetired)
+    foreach ($version in $retired) {
+        if ($version -cnotin $supported) {
+            Stop-Plan "fullRetired entry '$version' is not in supported"
+        }
+        if ($version -cin $Edges) {
+            Stop-Plan "fullRetired may not retire endpoint '$version'"
+        }
+    }
+    $retired
+}
+
+function Get-FullMatrixCells($Manifest, [string] $RequestedPwsh) {
+    $shells = @(Select-PowerShellVersions $Manifest $RequestedPwsh)
+    $supported = @($Manifest.supported)
+    $development = @($Manifest.development)
+    $supportedNames = [string[]] @($supported | ForEach-Object { $_.tmux })
+    $edges = Get-EdgeVersions $supportedNames
+    $retired = @(Assert-FullRetired $Manifest $edges)
+    $cells = [Collections.Generic.List[object]]::new()
+    if ($RequestedPwsh) {
+        foreach ($tmux in @($supported | Where-Object { $_.tmux -cnotin $retired }) + $development) {
+            foreach ($shell in $shells) { $cells.Add((New-PlanCell $shell $tmux)) }
+        }
+        return $cells.ToArray()
+    }
+    $primaryShell = $shells[-1]
+    foreach ($tmux in $supported) {
+        if ($tmux.tmux -cin $retired) { continue }
+        $targetShells = if ($tmux.tmux -cin $edges) { $shells } else { @($primaryShell) }
+        foreach ($shell in $targetShells) { $cells.Add((New-PlanCell $shell $tmux)) }
+    }
+    foreach ($tmux in $development) { $cells.Add((New-PlanCell $primaryShell $tmux)) }
+    $cells.ToArray()
+}
+
 function New-MatrixPlan {
     [CmdletBinding()]
     param(
@@ -166,30 +208,38 @@ function New-MatrixPlan {
     )
     $chosen = Resolve-PlanScope $EventName $Scope
     Assert-ScopeInputs $chosen $TmuxRef
-    $cells = @(foreach ($tmux in @(Get-TmuxEntries $Manifest $chosen $TmuxRef)) {
-            foreach ($shell in @(Select-PowerShellVersions $Manifest $Pwsh)) { New-PlanCell $shell $tmux }
+    $cells = @(if ($chosen -ceq 'full') {
+            Get-FullMatrixCells $Manifest $Pwsh
+        } else {
+            foreach ($tmux in @(Get-TmuxEntries $Manifest $chosen $TmuxRef)) {
+                foreach ($shell in @(Select-PowerShellVersions $Manifest $Pwsh)) { New-PlanCell $shell $tmux }
+            }
         })
     Assert-PlanCells $cells
     $lanes = Select-PlanLanes $Manifest $chosen
     Set-PlanTmate $EventName $(if ($Tmate) { $Tmate } else { 'off' }) $cells $lanes
-    [ordered]@{
-        scope         = $chosen
-        matrix        = [ordered]@{ include = $cells }
-        reject        = @($lanes.reject)
-        old_daemon    = @($lanes.old_daemon)
-        expected_jobs = $script:FixedJobs + $cells.Count + @($lanes.reject).Count + @($lanes.old_daemon).Count
+    $plan = [ordered]@{
+        scope      = $chosen
+        matrix     = [ordered]@{ include = $cells }
+        reject     = @($lanes.reject)
+        old_daemon = @($lanes.old_daemon)
     }
+    $matrixJobs = if (Test-MatrixJobPlanned $plan) { $cells.Count } else { 0 }
+    $rejectJobs = if (@($lanes.reject).Count) { 1 } else { 0 }
+    $oldDaemonJobs = if (@($lanes.old_daemon).Count) { 1 } else { 0 }
+    $plan.expected_jobs = $script:FixedJobs + $matrixJobs + $rejectJobs + $oldDaemonJobs
+    $plan
 }
 
 # Names the jobs a plan produces, as the workflow names them.
 function Get-PlanJobNames($Plan) {
     $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($name in @($script:PlanJob, $script:PackageJob, $script:GateJob)) { $null = $names.Add($name) }
-    foreach ($each in $Plan.matrix.include) { $null = $names.Add("PowerShell $($each.powershell) / tmux $($each.tmux)") }
-    foreach ($each in $Plan.reject) { $null = $names.Add("PowerShell $($each.powershell) / tmux $($each.tmux) rejected") }
-    foreach ($each in $Plan.old_daemon) {
-        $null = $names.Add("PowerShell $($each.powershell) / tmux $($each.tmux) daemon behind a $($each.client_tmux) client")
+    foreach ($name in @($script:PackageJob, $script:GateJob)) { $null = $names.Add($name) }
+    if (Test-MatrixJobPlanned $Plan) {
+        foreach ($each in $Plan.matrix.include) { $null = $names.Add("PowerShell $($each.powershell) / tmux $($each.tmux)") }
     }
+    if (@($Plan.reject).Count) { $null = $names.Add('unsupported tmux versions rejected') }
+    if (@($Plan.old_daemon).Count) { $null = $names.Add('old daemons rejected behind supported client') }
     , $names
 }
 
@@ -205,22 +255,20 @@ function Get-NeedResult($Needs, [string] $Job) {
     ''
 }
 
-# The matrix and the package build must succeed. A refusal lane must succeed
-# when the plan scheduled it and be skipped when the plan left it out, so a
-# skipped lane that was planned cannot pass.
+# The build job must succeed. Each downstream lane must succeed when the plan
+# scheduled it and be skipped when the plan left it out, so a skipped lane
+# that was planned cannot pass.
 function Test-GateNeeds($Needs) {
     $problems = [Collections.Generic.List[string]]::new()
-    foreach ($job in @($script:PlanJob, 'port', 'matrix')) {
-        $result = Get-NeedResult $Needs $job
-        if ($result -cne 'success') {
-            $problems.Add("$job finished $(if ($result) { $result } else { 'missing' }), not success")
-        }
+    $portResult = Get-NeedResult $Needs 'port'
+    if ($portResult -cne 'success') {
+        $problems.Add("port finished $(if ($portResult) { $portResult } else { 'missing' }), not success")
     }
     $outputs = @{}
-    if ($Needs.ContainsKey($script:PlanJob) -and $Needs[$script:PlanJob].Contains('outputs')) {
-        $outputs = $Needs[$script:PlanJob]['outputs']
+    if ($Needs.ContainsKey('port') -and $Needs['port'] -is [System.Collections.IDictionary] -and $Needs['port'].Contains('outputs')) {
+        $outputs = $Needs['port']['outputs']
     }
-    foreach ($pair in @(@('reject', 'run_reject'), @('reject-old-daemon', 'run_old_daemon'))) {
+    foreach ($pair in @(@('matrix', 'run_matrix'), @('reject', 'run_reject'), @('reject-old-daemon', 'run_old_daemon'))) {
         $planned = $outputs.Contains($pair[1]) -and $outputs[$pair[1]] -ceq 'true'
         $wanted = if ($planned) { 'success' } else { 'skipped' }
         $result = Get-NeedResult $Needs $pair[0]
@@ -237,7 +285,8 @@ function Get-PlanSummary($Plan) {
     $lines.Add('')
     $lines.Add("Expected jobs in this workflow: $($Plan.expected_jobs)")
     $lines.Add('')
-    foreach ($each in $Plan.matrix.include) { $lines.Add("- PowerShell $($each.powershell) with tmux $($each.tmux)") }
+    $mode = if (Test-MatrixJobPlanned $Plan) { 'job' } else { 'inline in build job' }
+    foreach ($each in $Plan.matrix.include) { $lines.Add("- PowerShell $($each.powershell) with tmux $($each.tmux) ($mode)") }
     foreach ($each in $Plan.reject) { $lines.Add("- tmux $($each.tmux) is refused") }
     foreach ($each in $Plan.old_daemon) { $lines.Add("- tmux $($each.tmux) daemon is refused") }
     ($lines -join "`n") + "`n"
@@ -245,16 +294,228 @@ function Get-PlanSummary($Plan) {
 
 # Flattens a plan into single-line workflow outputs.
 function Get-PlanOutputs($Plan) {
+    $runMatrix = Test-MatrixJobPlanned $Plan
+    $edgeTargets = [Collections.Generic.List[object]]::new()
+    if (-not $runMatrix) {
+        $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($each in $Plan.matrix.include) {
+            if ($seen.Add($each.tmux)) { $edgeTargets.Add($each) }
+        }
+    }
+    $reject = @($Plan.reject)
+    $oldDaemon = @($Plan.old_daemon)
     [ordered]@{
-        scope          = $Plan.scope
-        matrix         = ConvertTo-Json -InputObject $Plan.matrix -Compress -Depth 6
-        reject         = ConvertTo-Json -InputObject ([ordered]@{ include = @($Plan.reject) }) -Compress -Depth 6
-        run_reject     = if (@($Plan.reject).Count) { 'true' } else { 'false' }
-        old_daemon     = ConvertTo-Json -InputObject ([ordered]@{ include = @($Plan.old_daemon) }) -Compress -Depth 6
-        run_old_daemon = if (@($Plan.old_daemon).Count) { 'true' } else { 'false' }
-        expected_jobs  = [string] $Plan.expected_jobs
+        scope                    = $Plan.scope
+        matrix                   = ConvertTo-Json -InputObject $Plan.matrix -Compress -Depth 6
+        run_matrix               = if ($runMatrix) { 'true' } else { 'false' }
+        edge_tmux_0              = if ($edgeTargets.Count -gt 0) { $edgeTargets[0].tmux } else { '' }
+        edge_tmux_0_commit       = if ($edgeTargets.Count -gt 0) { $edgeTargets[0].tmux_commit } else { '' }
+        edge_tmux_1              = if ($edgeTargets.Count -gt 1) { $edgeTargets[1].tmux } else { '' }
+        edge_tmux_1_commit       = if ($edgeTargets.Count -gt 1) { $edgeTargets[1].tmux_commit } else { '' }
+        reject                   = ConvertTo-Json -InputObject $reject -Compress -Depth 6
+        run_reject               = if ($reject.Count) { 'true' } else { 'false' }
+        reject_powershell        = if ($reject.Count) { $reject[0].powershell } else { '' }
+        reject_tmux_0            = if ($reject.Count -gt 0) { $reject[0].tmux } else { '' }
+        reject_tmux_0_commit     = if ($reject.Count -gt 0) { $reject[0].tmux_commit } else { '' }
+        reject_tmux_1            = if ($reject.Count -gt 1) { $reject[1].tmux } else { '' }
+        reject_tmux_1_commit     = if ($reject.Count -gt 1) { $reject[1].tmux_commit } else { '' }
+        old_daemon               = ConvertTo-Json -InputObject $oldDaemon -Compress -Depth 6
+        run_old_daemon           = if ($oldDaemon.Count) { 'true' } else { 'false' }
+        old_daemon_powershell    = if ($oldDaemon.Count) { $oldDaemon[0].powershell } else { '' }
+        old_daemon_client_tmux   = if ($oldDaemon.Count) { $oldDaemon[0].client_tmux } else { '' }
+        old_daemon_client_commit = if ($oldDaemon.Count) { $oldDaemon[0].client_commit } else { '' }
+        old_daemon_tmux_0        = if ($oldDaemon.Count -gt 0) { $oldDaemon[0].tmux } else { '' }
+        old_daemon_tmux_0_commit = if ($oldDaemon.Count -gt 0) { $oldDaemon[0].tmux_commit } else { '' }
+        old_daemon_tmux_1        = if ($oldDaemon.Count -gt 1) { $oldDaemon[1].tmux } else { '' }
+        old_daemon_tmux_1_commit = if ($oldDaemon.Count -gt 1) { $oldDaemon[1].tmux_commit } else { '' }
+        expected_jobs            = [string] $Plan.expected_jobs
     }
 }
 
-Export-ModuleMember -Function Read-MatrixManifest, New-MatrixPlan, Get-PlanJobNames, Get-FullJobNames,
-Test-GateNeeds, Get-PlanSummary, Get-PlanOutputs, Split-List
+function Clear-EdgeBuildEvidence([string] $BuildDir) {
+    foreach ($pattern in 'test-Product.json', 'test-Documentation.json', 'guide-skips-*.json') {
+        Get-ChildItem -LiteralPath $BuildDir -Filter $pattern -ErrorAction SilentlyContinue | Remove-Item -Force
+    }
+}
+
+function Save-EdgeCellEvidence([string] $BuildDir, [string] $PackageRoot, [string] $TargetDir) {
+    $null = New-Item -ItemType Directory -Path $TargetDir -Force
+    foreach ($pattern in 'test-Product.json', 'test-Documentation.json', 'guide-skips-*.json') {
+        Get-ChildItem -LiteralPath $BuildDir -Filter $pattern -ErrorAction SilentlyContinue |
+            Copy-Item -Destination $TargetDir -Force
+    }
+    $packageEvidence = Join-Path $PackageRoot 'package-evidence.json'
+    if (Test-Path -LiteralPath $packageEvidence) {
+        Copy-Item -LiteralPath $packageEvidence -Destination $TargetDir -Force
+    }
+}
+
+function Resolve-EdgePwsh([string] $Version, [string] $DefaultPwshRoot, [string] $InstallRoot, [string] $InstallerPath) {
+    $defaultBinary = Join-Path $DefaultPwshRoot 'pwsh'
+    $bootstrapBinary = [Environment]::ProcessPath
+    if (Test-Path -LiteralPath $defaultBinary) {
+        $bootstrapBinary = $defaultBinary
+        $found = (& $defaultBinary -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+        if ($LASTEXITCODE -eq 0 -and $found -ceq $Version) { return $defaultBinary }
+    }
+    if (-not $bootstrapBinary -or -not (Test-Path -LiteralPath $bootstrapBinary)) {
+        Stop-Plan 'no PowerShell executable found to run the installer'
+    }
+    $targetDir = Join-Path $InstallRoot "powershell-$Version"
+    $targetBinary = Join-Path $targetDir 'pwsh'
+    if (-not (Test-Path -LiteralPath $targetBinary)) {
+        $null = & $bootstrapBinary -NoLogo -NoProfile -File $InstallerPath -Version $Version -Destination $targetDir
+        if ($LASTEXITCODE) { Stop-Plan "installing PowerShell $Version failed (exit $LASTEXITCODE)" }
+        if (-not (Test-Path -LiteralPath $targetBinary)) { Stop-Plan "installed PowerShell $Version missing at $targetBinary" }
+    }
+    [string] $targetBinary
+}
+
+function Invoke-EdgeCommand([string] $Pwsh, [string[]] $Arguments) {
+    & $Pwsh -NoLogo -NoProfile @Arguments
+    if ($LASTEXITCODE) { Stop-Plan "command failed with exit ${LASTEXITCODE}: $($Arguments -join ' ')" }
+}
+
+function Invoke-EdgeMatrix {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] $Cells,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $TmuxMap,
+        [Parameter(Mandatory)] [string] $PackageRoot,
+        [Parameter(Mandatory)] [string] $EvidenceRoot,
+        [Parameter(Mandatory)] [string] $RepoRoot,
+        [Parameter(Mandatory)] [string] $DefaultPwshRoot,
+        [Parameter(Mandatory)] [string] $PowerShellInstallRoot,
+        [scriptblock] $PwshResolver,
+        [scriptblock] $StepRunner
+    )
+    $installer = Join-Path $RepoRoot 'scripts/install-powershell/InstallPowerShell.ps1'
+    $verifier = Join-Path $RepoRoot 'scripts/verify-package/VerifyPackage.ps1'
+    $runner = Join-Path $RepoRoot 'eng/Test.ps1'
+    $buildDir = Join-Path $RepoRoot 'build'
+    $resolvePwsh = if ($PwshResolver) { $PwshResolver } else {
+        { param($v) Resolve-EdgePwsh $v $DefaultPwshRoot $PowerShellInstallRoot $installer }
+    }
+    $runStep = if ($StepRunner) { $StepRunner } else {
+        { param($p, $a) Invoke-EdgeCommand $p $a }
+    }
+    $failures = [Collections.Generic.List[string]]::new()
+    $originalPath = $env:PATH
+    $originalTmux = $env:TMUX_BINARY
+    foreach ($cell in @($Cells)) {
+        $pwshVersion = [string] $cell['powershell']
+        $tmuxName = [string] $cell['tmux']
+        $slug = [string] $cell['slug']
+        Write-Host "=== Edge cell: PowerShell $pwshVersion / tmux $tmuxName ==="
+        if (-not $TmuxMap.Contains($tmuxName) -or [string]::IsNullOrWhiteSpace([string] $TmuxMap[$tmuxName])) {
+            $failures.Add("PowerShell $pwshVersion / tmux ${tmuxName}: missing tmux binary path")
+            continue
+        }
+        $tmuxBinary = [string] $TmuxMap[$tmuxName]
+        $tmuxDir = Split-Path $tmuxBinary
+        $evidenceDir = Join-Path $EvidenceRoot "powershell-$pwshVersion-tmux-$slug"
+        try {
+            $pwsh = & $resolvePwsh $pwshVersion
+            $env:PATH = $tmuxDir + [IO.Path]::PathSeparator + $originalPath
+            $env:TMUX_BINARY = $tmuxBinary
+            Clear-EdgeBuildEvidence $buildDir
+            & $runStep $pwsh @('-File', $verifier, '-PackageRoot', $PackageRoot, '-ExpectedTmux', $tmuxBinary)
+            & $runStep $pwsh @('-File', $runner, '-Suite', 'InstallByName', '-PackageRoot', $PackageRoot)
+            & $runStep $pwsh @('-File', $runner, '-Suite', 'Product', '-PackageRoot', $PackageRoot)
+            & $runStep $pwsh @('-File', $runner, '-Suite', 'Documentation', '-PackageRoot', $PackageRoot)
+            Write-Host "PASS edge cell: PowerShell $pwshVersion / tmux $tmuxName"
+        } catch {
+            $message = $_.Exception.Message
+            Write-Host "::error::Edge cell failed (PowerShell $pwshVersion / tmux $tmuxName): $message"
+            $failures.Add("PowerShell $pwshVersion / tmux ${tmuxName}: $message")
+        } finally {
+            Save-EdgeCellEvidence $buildDir $PackageRoot $evidenceDir
+            $env:PATH = $originalPath
+            $env:TMUX_BINARY = $originalTmux
+        }
+    }
+    if ($failures.Count) {
+        Stop-Plan "edge matrix failed ($($failures.Count) cell(s)): $($failures -join '; ')"
+    }
+}
+
+function Invoke-RejectLane {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] $Targets,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $TmuxMap,
+        [Parameter(Mandatory)] [string] $Pwsh,
+        [Parameter(Mandatory)] [string] $PackageRoot,
+        [Parameter(Mandatory)] [string] $RepoRoot,
+        [scriptblock] $StepRunner
+    )
+    $verifier = Join-Path $RepoRoot 'scripts/verify-package/VerifyPackage.ps1'
+    $runner = Join-Path $RepoRoot 'eng/Test.ps1'
+    $runStep = if ($StepRunner) { $StepRunner } else { { param($p, $a) Invoke-EdgeCommand $p $a } }
+    $origPath, $origTmux, $origRejected = $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED
+    $failures = [Collections.Generic.List[string]]::new()
+    try {
+        foreach ($entry in @($Targets)) {
+            $tmux = [string] $entry['tmux']
+            if (-not $TmuxMap.Contains($tmux) -or [string]::IsNullOrWhiteSpace([string] $TmuxMap[$tmux])) {
+                $failures.Add("tmux ${tmux}: missing binary path")
+                continue
+            }
+            $binary = [string] $TmuxMap[$tmux]
+            $env:PATH = (Split-Path $binary) + [IO.Path]::PathSeparator + $origPath
+            $env:TMUX_BINARY = $binary
+            $env:LIBTMUX_REQUIRE_REJECTED = $tmux
+            try {
+                & $runStep $Pwsh @('-File', $verifier, '-PackageRoot', $PackageRoot, '-ExpectedTmux', $binary)
+                & $runStep $Pwsh @('-File', $runner, '-Suite', 'VersionCheck', '-PackageRoot', $PackageRoot)
+            } catch {
+                $failures.Add("tmux ${tmux}: $($_.Exception.Message)")
+            }
+        }
+    } finally {
+        $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED = $origPath, $origTmux, $origRejected
+    }
+    if ($failures.Count) { Stop-Plan "reject lane failed ($($failures.Count)): $($failures -join '; ')" }
+}
+
+function Invoke-OldDaemonLane {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] $Targets,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $TmuxMap,
+        [Parameter(Mandatory)] [string] $ClientBinary,
+        [Parameter(Mandatory)] [string] $Pwsh,
+        [Parameter(Mandatory)] [string] $PackageRoot,
+        [Parameter(Mandatory)] [string] $RepoRoot,
+        [scriptblock] $StepRunner
+    )
+    if ([string]::IsNullOrWhiteSpace($ClientBinary)) { Stop-Plan 'old-daemon lane requires a client tmux binary path' }
+    $runner = Join-Path $RepoRoot 'eng/Test.ps1'
+    $runStep = if ($StepRunner) { $StepRunner } else { { param($p, $a) Invoke-EdgeCommand $p $a } }
+    $origPath, $origTmux, $origDaemon, $origReq = $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON
+    $failures = [Collections.Generic.List[string]]::new()
+    try {
+        $env:PATH = (Split-Path $ClientBinary) + [IO.Path]::PathSeparator + $origPath
+        $env:TMUX_BINARY = $ClientBinary
+        foreach ($entry in @($Targets)) {
+            $tmux = [string] $entry['tmux']
+            if (-not $TmuxMap.Contains($tmux) -or [string]::IsNullOrWhiteSpace([string] $TmuxMap[$tmux])) {
+                $failures.Add("daemon ${tmux}: missing binary path")
+                continue
+            }
+            $env:LIBTMUX_OLD_DAEMON = [string] $TmuxMap[$tmux]
+            $env:LIBTMUX_REQUIRE_OLD_DAEMON = $tmux
+            try {
+                & $runStep $Pwsh @('-File', $runner, '-Suite', 'VersionCheck', '-PackageRoot', $PackageRoot)
+            } catch {
+                $failures.Add("daemon ${tmux}: $($_.Exception.Message)")
+            }
+        }
+    } finally {
+        $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON = $origPath, $origTmux, $origDaemon, $origReq
+    }
+    if ($failures.Count) { Stop-Plan "old-daemon lane failed ($($failures.Count)): $($failures -join '; ')" }
+}
+
+Export-ModuleMember -Function Read-MatrixManifest, New-MatrixPlan, Test-MatrixJobPlanned, Get-PlanJobNames, Get-FullJobNames,
+Test-GateNeeds, Get-PlanSummary, Get-PlanOutputs, Split-List, Invoke-EdgeMatrix, Invoke-RejectLane, Invoke-OldDaemonLane

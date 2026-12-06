@@ -39,12 +39,12 @@ function Assert-Refused([string] $Pattern, [string] $EventName = 'workflow_dispa
     throw "The plan was not refused: $Pattern"
 }
 
-function Get-Needs([string] $Plan = 'success', [string] $Port = 'success', [string] $Matrix = 'success',
-    [string] $Reject = 'skipped', [string] $Old = 'skipped', [bool] $Planned = $false) {
-    $listed = if ($Planned) { 'true' } else { 'false' }
+function Get-Needs([string] $Port = 'success', [string] $Matrix = 'skipped',
+    [string] $Reject = 'skipped', [string] $Old = 'skipped', [bool] $MatrixPlanned = $false, [bool] $LanesPlanned = $false) {
+    $runMatrix = if ($MatrixPlanned) { 'true' } else { 'false' }
+    $listed = if ($LanesPlanned) { 'true' } else { 'false' }
     @{
-        plan                = @{ result = $Plan; outputs = @{ run_reject = $listed; run_old_daemon = $listed } }
-        port                = @{ result = $Port }
+        port                = @{ result = $Port; outputs = @{ run_matrix = $runMatrix; run_reject = $listed; run_old_daemon = $listed } }
         matrix              = @{ result = $Matrix }
         reject              = @{ result = $Reject }
         'reject-old-daemon' = @{ result = $Old }
@@ -75,8 +75,16 @@ $checks.DispatchDefaultsToTheEdges = {
 $checks.FullRunsTheWholeTable = {
     $plan = Get-Plan workflow_dispatch @{ Scope = 'full' }
     Assert-Same 'full' $plan.scope 'The full scope was not kept.'
-    Assert-Same @($supported + $development) @(Get-Tmux $plan) 'The full scope omits part of the table.'
-    Assert-Same (($supported.Count + $development.Count) * $shells.Count) $plan.matrix.include.Count 'The full scope omits a leg.'
+    $retired = if ($manifest.Contains('fullRetired')) { [string[]] @($manifest.fullRetired) } else { @() }
+    $expectedTmux = @($supported | Where-Object { $_ -cnotin $retired }) + $development
+    Assert-Same $expectedTmux @(Get-Tmux $plan) 'The full scope omits part of the non-retired table.'
+    $expectedLegs = [Collections.Generic.List[string]]::new()
+    foreach ($tmux in $expectedTmux) {
+        $targetShells = if ($tmux -cin @($oldest, $newest)) { $shells } else { @($shells[-1]) }
+        foreach ($shell in $targetShells) { $expectedLegs.Add("$tmux $shell") }
+    }
+    $actualLegs = @($plan.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" })
+    Assert-Same $expectedLegs $actualLegs 'The full scope matrix cells do not match endpoints + primary intermediate minors.'
     Assert-Same @($manifest.rejected | ForEach-Object { $_.tmux }) @($plan.reject | ForEach-Object { $_.tmux }) `
         'The full scope omits a rejected release.'
     Assert-Same @($manifest.oldDaemon | ForEach-Object { $_.tmux }) @($plan.old_daemon | ForEach-Object { $_.tmux }) `
@@ -153,25 +161,27 @@ $checks.ADebugModeMustBeKnown = {
     Assert-Refused 'tmate must be one of' -With @{ Scope = 'custom'; TmuxRef = 'master'; Pwsh = $shells[0]; Tmate = 'always' }
 }
 $checks.TheJobCountAddsUp = {
-    Assert-Same (3 + 2 * $shells.Count) (Get-Plan push).expected_jobs 'A push counts the wrong jobs.'
+    Assert-Same 2 (Get-Plan push).expected_jobs 'A push counts the wrong jobs.'
     $full = Get-Plan workflow_dispatch @{ Scope = 'full' }
-    Assert-Same (3 + ($supported.Count + $development.Count) * $shells.Count + $manifest.rejected.Count + $manifest.oldDaemon.Count) `
-        $full.expected_jobs 'A full run counts the wrong jobs.'
+    Assert-Same (2 + $full.matrix.include.Count + 2) $full.expected_jobs 'A full run counts the wrong jobs.'
+    Assert-Same 13 $full.expected_jobs 'A full run should total 13 jobs.'
 }
 $checks.TheManifestAloneDecidesTheTable = {
     $other = @{
-        powershell  = @(@{ version = '9.0.1'; sha256 = '1' * 64 })
+        powershell  = @(@{ version = '9.0.1'; sha256 = '1' * 64 }, @{ version = '9.1.0'; sha256 = '2' * 64 })
         supported   = @(@{ tmux = '9.1'; commit = 'a' * 40 }, @{ tmux = '9.2'; commit = 'b' * 40 },
             @{ tmux = '9.3'; commit = 'c' * 40 })
         development = @(@{ tmux = 'next'; commit = '' })
+        fullRetired = @()
         rejected    = @(@{ tmux = '9.0'; commit = 'd' * 40 })
         oldDaemon   = @(@{ tmux = '8.9'; commit = 'e' * 40 })
     }
     $edges = New-MatrixPlan -Manifest $other -EventName push
-    Assert-Same @('9.1 9.0.1', '9.3 9.0.1') @($edges.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) `
+    Assert-Same @('9.1 9.0.1', '9.1 9.1.0', '9.3 9.0.1', '9.3 9.1.0') @($edges.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) `
         'The edges follow the workflow, not the manifest.'
     $full = New-MatrixPlan -Manifest $other -EventName workflow_dispatch -Scope full
     Assert-Same @('9.1', '9.2', '9.3', 'next') @(Get-Tmux $full) 'The full table follows the workflow, not the manifest.'
+    Assert-Same @('9.1 9.0.1', '9.1 9.1.0', '9.2 9.1.0', '9.3 9.0.1', '9.3 9.1.0', 'next 9.1.0') @($full.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) 'Full legs do not follow manifest.'
     Assert-Same @('9.0') @($full.reject | ForEach-Object { $_.tmux }) 'The refusal lane follows the workflow.'
     Assert-Same @('9.1', ('a' * 40)) @($full.old_daemon[0].client_tmux, $full.old_daemon[0].client_commit) `
         'The old-daemon client follows the workflow.'
@@ -198,37 +208,145 @@ $checks.JobNamesFollowThePlan = {
     $names = Get-FullJobNames $manifest
     Assert-Same $full.expected_jobs $names.Count 'The job names miss a job of the full plan.'
     Assert-That $names.Contains("PowerShell $($shells[1]) / tmux master") 'No job name for tmux master.'
-    Assert-That $names.Contains("PowerShell $($shells[0]) / tmux $($manifest.rejected[0].tmux) rejected") `
-        'No job name for a rejected release.'
-    Assert-That $names.Contains("PowerShell $($shells[0]) / tmux $($manifest.oldDaemon[0].tmux) daemon behind a $oldest client") `
-        'No job name for an old daemon.'
-    foreach ($fixed in 'plan', 'build and pack PowerShell modules', 'powershell gate') {
+    Assert-That $names.Contains('unsupported tmux versions rejected') 'No job name for the consolidated reject lane.'
+    Assert-That $names.Contains('old daemons rejected behind supported client') 'No job name for the consolidated old-daemon lane.'
+    foreach ($fixed in 'build and pack PowerShell modules', 'powershell gate') {
         Assert-That $names.Contains($fixed) "No job name for $fixed."
     }
     Assert-That (!(Get-PlanJobNames (Get-Plan push)).Contains("PowerShell $($shells[0]) / tmux master")) 'An edges run names tmux master.'
+    Assert-Same 2 (Get-PlanJobNames (Get-Plan push)).Count 'An edges run does not run inline in the build job.'
 }
 $checks.TheGatePassesWhatThePlanScheduled = {
-    Assert-Same 0 @(Test-GateNeeds (Get-Needs)).Count 'The gate refused a run with no lanes.'
-    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Reject success -Old success -Planned $true)).Count 'The gate refused the lanes it scheduled.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs)).Count 'The gate refused an edges run with skipped matrix and lanes.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Matrix success -MatrixPlanned $true)).Count 'The gate refused a planned matrix run.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Matrix success -Reject success -Old success -MatrixPlanned $true -LanesPlanned $true)).Count 'The gate refused the lanes it scheduled.'
 }
-$checks.TheGateNeedsThePlanThePackageAndTheMatrix = {
-    foreach ($broken in @((Get-Needs -Plan failure), (Get-Needs -Port failure), (Get-Needs -Port skipped),
-            (Get-Needs -Matrix failure), (Get-Needs -Matrix cancelled))) {
-        Assert-That (@(Test-GateNeeds $broken).Count -gt 0) 'The gate passed a failed or skipped required job.'
+$checks.TheGateNeedsThePackageAndPlannedMatrix = {
+    foreach ($broken in @((Get-Needs -Port failure), (Get-Needs -Port skipped),
+            (Get-Needs -Matrix failure -MatrixPlanned $true), (Get-Needs -Matrix cancelled -MatrixPlanned $true),
+            (Get-Needs -Matrix skipped -MatrixPlanned $true), (Get-Needs -Matrix success -MatrixPlanned $false))) {
+        Assert-That (@(Test-GateNeeds $broken).Count -gt 0) 'The gate passed a failed, skipped, or unplanned required job.'
     }
-    $missing = Get-Needs
+    $missing = Get-Needs -Matrix success -MatrixPlanned $true
     $missing.Remove('matrix')
     Assert-That (@(Test-GateNeeds $missing).Count -gt 0) 'The gate passed a missing matrix job.'
 }
 $checks.APlannedLaneThatWasSkippedFailsTheGate = {
-    foreach ($needs in @((Get-Needs -Reject skipped -Old success -Planned $true), (Get-Needs -Reject success -Old skipped -Planned $true),
-            (Get-Needs -Reject failure -Old success -Planned $true))) {
+    foreach ($needs in @((Get-Needs -Matrix success -Reject skipped -Old success -MatrixPlanned $true -LanesPlanned $true),
+            (Get-Needs -Matrix success -Reject success -Old skipped -MatrixPlanned $true -LanesPlanned $true),
+            (Get-Needs -Matrix success -Reject failure -Old success -MatrixPlanned $true -LanesPlanned $true))) {
         Assert-That (@(Test-GateNeeds $needs).Count -gt 0) 'The gate passed a planned lane that did not succeed.'
     }
 }
 $checks.ALaneThePlanLeftOutMustNotHaveRun = {
     Assert-That (@(Test-GateNeeds (Get-Needs -Reject success)).Count -gt 0) 'The gate passed a lane the plan left out.'
     Assert-That (@(Test-GateNeeds (Get-Needs -Old failure)).Count -gt 0) 'The gate passed a failed unplanned lane.'
+}
+$checks.InlineEdgesRunsAllCellsAndRestoresEnvironment = {
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ("edge-matrix-test-$([Guid]::NewGuid().ToString('N'))")
+    $repo = Join-Path $temp 'repo'
+    $pkg = Join-Path $temp 'pkg'
+    $ev = Join-Path $temp 'evidence'
+    $null = New-Item -ItemType Directory -Path (Join-Path $repo 'build'), $pkg, $ev -Force
+    '{"packages":[]}' | Set-Content -LiteralPath (Join-Path $pkg 'package-evidence.json')
+    $cells = @(
+        @{ powershell = '7.4.20'; tmux = '3.3a'; slug = '3.3a' }
+        @{ powershell = '7.6.10'; tmux = '3.8'; slug = '3.8' }
+    )
+    $map = @{ '3.3a' = '/opt/tmux-3.3a/bin/tmux'; '3.8' = '/opt/tmux-3.8/bin/tmux' }
+    $seen = [Collections.Generic.List[string]]::new()
+    $origPath = $env:PATH
+    $origTmux = $env:TMUX_BINARY
+    $resolver = { param($v) "/opt/pwsh-$v/pwsh" }
+    $runner = {
+        param($p, $a)
+        $seen.Add("$p|$($a -join ' ')|$($env:TMUX_BINARY)|$($env:PATH.Split([IO.Path]::PathSeparator)[0])")
+        if ($p -like '*7.4.20*' -and $a -ccontains 'Product') { throw [InvalidOperationException]::new('injected cell 1 failure') }
+    }
+    try {
+        $failed = $false
+        try {
+            Invoke-EdgeMatrix -Cells $cells -TmuxMap $map -PackageRoot $pkg -EvidenceRoot $ev -RepoRoot $repo `
+                -DefaultPwshRoot '/opt/pwsh-7.4' -PowerShellInstallRoot '/opt' `
+                -PwshResolver $resolver -StepRunner $runner
+        } catch [InvalidOperationException] { $failed = $true }
+        Assert-That $failed 'A failing edge cell did not fail Invoke-EdgeMatrix.'
+        Assert-That (@($seen | Where-Object { $_ -like '/opt/pwsh-7.6.10/pwsh*' }).Count -eq 4) 'A cell failure stopped later edge cells from running.'
+        Assert-That ($env:PATH -ceq $origPath -and $env:TMUX_BINARY -ceq $origTmux) 'Invoke-EdgeMatrix leaked PATH or TMUX_BINARY.'
+        Assert-That (Test-Path -LiteralPath (Join-Path $ev 'powershell-7.6.10-tmux-3.8/package-evidence.json')) 'Invoke-EdgeMatrix dropped cell evidence.'
+        $cli = Join-Path $PSScriptRoot '../PlanMatrix.ps1'
+        $pwshExe = [Environment]::ProcessPath
+        $null = & $pwshExe -NoLogo -NoProfile -File $cli edges `
+            -MatrixJson '{"include":[{"powershell":"7.4.20","tmux":"3.3a","slug":"3.3a"}]}' `
+            -TmuxMapJson '{}' -PackageRoot $pkg -EvidenceRoot $ev `
+            -DefaultPwshRoot '/opt/pwsh-7.4' -PowerShellInstallRoot '/opt' 2>$null
+        Assert-That ($LASTEXITCODE -eq 1) "PlanMatrix.ps1 edges did not exit 1 on failure (exit $LASTEXITCODE)."
+        $stubInstaller = Join-Path $temp 'install-stub.ps1'
+        $installRoot = Join-Path $temp 'ps-install'
+        @'
+param([string] $Version, [string] $Destination)
+$null = New-Item -ItemType Directory -Force -Path $Destination
+$bin = Join-Path $Destination 'pwsh'
+Set-Content -LiteralPath $bin -Value '#!/bin/sh'
+Write-Output "Installed PowerShell $Version at $bin"
+'@ | Set-Content -LiteralPath $stubInstaller
+        $resolvedBin = & $module {
+            param($v, $defRoot, $instRoot, $inst)
+            Resolve-EdgePwsh $v $defRoot $instRoot $inst
+        } '7.6.10' (Split-Path $pwshExe) $installRoot $stubInstaller
+        $expectedBin = Join-Path $installRoot 'powershell-7.6.10/pwsh'
+        Assert-That ($resolvedBin -is [string] -and $resolvedBin -ceq $expectedBin) `
+            "Resolve-EdgePwsh returned noisy output instead of '$expectedBin': $resolvedBin"
+        $fallbackRoot = Join-Path $temp 'missing-default-root'
+        $fallbackInstall = Join-Path $temp 'ps-fallback'
+        $fallbackBin = & $module {
+            param($v, $defRoot, $instRoot, $inst)
+            Resolve-EdgePwsh $v $defRoot $instRoot $inst
+        } '7.6.10' $fallbackRoot $fallbackInstall $stubInstaller
+        $expectedFallback = Join-Path $fallbackInstall 'powershell-7.6.10/pwsh'
+        Assert-That ($fallbackBin -is [string] -and $fallbackBin -ceq $expectedFallback) `
+            "Resolve-EdgePwsh failed when DefaultPwshRoot was missing: $fallbackBin"
+    } finally {
+        $env:PATH = $origPath
+        $env:TMUX_BINARY = $origTmux
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    }
+}
+$checks.ConsolidatedRefusalLanesRunAllVersions = {
+    $seenReject = [Collections.Generic.List[string]]::new()
+    $origPath, $origTmux, $origRej, $origOld, $origReqOld = $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON
+    try {
+        Invoke-RejectLane -Targets @(@{ tmux = '3.2a' }, @{ tmux = '3.3' }) `
+            -TmuxMap @{ '3.2a' = '/opt/r32/tmux'; '3.3' = '/opt/r33/tmux' } `
+            -Pwsh '/opt/pwsh' -PackageRoot '/opt/pkg' -RepoRoot '/opt/repo' `
+            -StepRunner { param($p, $a) $seenReject.Add("$($env:LIBTMUX_REQUIRE_REJECTED)|$($env:TMUX_BINARY)|$($a -join ' ')") }
+        Assert-Same 4 $seenReject.Count 'Invoke-RejectLane did not run VerifyPackage and VersionCheck for each version.'
+        $seenOld = [Collections.Generic.List[string]]::new()
+        Invoke-OldDaemonLane -Targets @(@{ tmux = '3.0a' }, @{ tmux = '3.1c' }) `
+            -TmuxMap @{ '3.0a' = '/opt/d30/tmux'; '3.1c' = '/opt/d31/tmux' } `
+            -ClientBinary '/opt/c33a/tmux' -Pwsh '/opt/pwsh' -PackageRoot '/opt/pkg' -RepoRoot '/opt/repo' `
+            -StepRunner { param($p, $a) $seenOld.Add("$($env:LIBTMUX_REQUIRE_OLD_DAEMON)|$($env:LIBTMUX_OLD_DAEMON)|$($env:TMUX_BINARY)") }
+        Assert-Same @('3.0a|/opt/d30/tmux|/opt/c33a/tmux', '3.1c|/opt/d31/tmux|/opt/c33a/tmux') @($seenOld) `
+            'Invoke-OldDaemonLane did not test each old daemon behind the client.'
+    } finally {
+        $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON = $origPath, $origTmux, $origRej, $origOld, $origReqOld
+    }
+}
+$checks.FullRetiredIsValidated = {
+    $badUnknown = $manifest.Clone()
+    $badUnknown.fullRetired = @('3.99')
+    $failedUnknown = $false
+    try { $null = New-MatrixPlan -Manifest $badUnknown -EventName workflow_dispatch -Scope full } catch [InvalidOperationException] {
+        $failedUnknown = $_.Exception.Message -cmatch 'not in supported'
+    }
+    Assert-That $failedUnknown 'An unknown fullRetired version was accepted.'
+    $badEndpoint = $manifest.Clone()
+    $badEndpoint.fullRetired = @($oldest)
+    $failedEndpoint = $false
+    try { $null = New-MatrixPlan -Manifest $badEndpoint -EventName workflow_dispatch -Scope full } catch [InvalidOperationException] {
+        $failedEndpoint = $_.Exception.Message -cmatch 'retire endpoint'
+    }
+    Assert-That $failedEndpoint 'A retired endpoint version was accepted.'
 }
 
 # A deliberate break swaps one rule of the module for its absence, or changes one
@@ -263,13 +381,13 @@ $breaks = @(
     @('an unknown debug mode is accepted', 'Set-PlanTmate', { param([string] $EventName, [string] $Mode, $Cells, $Lanes) }, 'ADebugModeMustBeKnown'),
     @('the job count omits the fixed jobs', '$FixedJobs', 0, 'TheJobCountAddsUp'),
     @('an empty matrix is emitted', 'Assert-PlanCells', { param($Cells) }, 'TheMatrixIsNeverEmpty'),
-    @('the job names omit the matrix', 'Get-PlanJobNames', { param($Plan) , [Collections.Generic.HashSet[string]]::new([string[]] @('plan')) }, 'JobNamesFollowThePlan'),
+    @('the job names omit the matrix', 'Get-PlanJobNames', { param($Plan) , [Collections.Generic.HashSet[string]]::new([string[]] @('build and pack PowerShell modules')) }, 'JobNamesFollowThePlan'),
     @('the gate ignores the refusal lanes', 'shadow:Test-GateNeeds', (Get-GateWithout '^reject'), 'APlannedLaneThatWasSkippedFailsTheGate'),
     @('the gate lets an unplanned lane run', 'shadow:Test-GateNeeds', (Get-GateWithout 'not skipped'), 'ALaneThePlanLeftOutMustNotHaveRun'),
-    @('the gate expects every lane skipped', 'shadow:Test-GateNeeds', { param($Needs) $Needs.plan.outputs = @{ run_reject = 'false'; run_old_daemon = 'false' }; & $original['Test-GateNeeds'] $Needs }, 'TheGatePassesWhatThePlanScheduled'),
-    @('the gate ignores the matrix', 'shadow:Test-GateNeeds', (Get-GateWithout '^matrix'), 'TheGateNeedsThePlanThePackageAndTheMatrix'),
-    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePlanThePackageAndTheMatrix'),
-    @('the gate ignores the plan', 'shadow:Test-GateNeeds', (Get-GateWithout '^plan'), 'TheGateNeedsThePlanThePackageAndTheMatrix')
+    @('the gate expects every lane skipped', 'shadow:Test-GateNeeds', { param($Needs) $Needs.port.outputs = @{ run_matrix = 'false'; run_reject = 'false'; run_old_daemon = 'false' }; & $original['Test-GateNeeds'] $Needs }, 'TheGatePassesWhatThePlanScheduled'),
+    @('the gate ignores the matrix', 'shadow:Test-GateNeeds', (Get-GateWithout '^matrix'), 'TheGateNeedsThePackageAndPlannedMatrix'),
+    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePackageAndPlannedMatrix'),
+    @('a bogus fullRetired entry is accepted', 'Assert-FullRetired', { param($Manifest, [string[]] $Edges) @($Manifest.fullRetired) }, 'FullRetiredIsValidated')
 )
 
 # Run every check against the real module.

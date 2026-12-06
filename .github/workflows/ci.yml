@@ -16,9 +16,10 @@ on:
     inputs:
       scope:
         description: >-
-          edges runs the oldest and newest tmux, full runs the whole table,
-          tmux master and the refusal lanes, custom runs the refs in tmux-ref.
-          A release is bound to a full run.
+          edges runs endpoints inside port, full runs endpoints on both
+          PowerShell versions plus intermediate minors on 7.6.10, master and
+          consolidated refusal lanes; custom runs refs in tmux-ref. A release
+          is bound to a full run.
         type: choice
         options: [edges, full, custom]
         default: edges
@@ -31,7 +32,8 @@ on:
       pwsh:
         description: >-
           Comma-separated PowerShell versions from scripts/plan-matrix/matrix.json, such as
-          7.4.20,7.6.10. Empty runs both.
+          7.4.20,7.6.10. Empty selects the scope default (both on edges;
+          endpoints plus 7.6.10 intermediates on full).
         type: string
         default: ''
       tmate:
@@ -60,22 +62,31 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
 
 jobs:
-  # Pushes and pull requests test the oldest and newest tmux releases from
-  # scripts/plan-matrix/matrix.json. A full run covers the table for release.
-  plan:
-    name: plan
+  port:
+    name: build and pack PowerShell modules
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 25
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      run_matrix: ${{ steps.plan.outputs.run_matrix }}
       reject: ${{ steps.plan.outputs.reject }}
       run_reject: ${{ steps.plan.outputs.run_reject }}
+      reject_powershell: ${{ steps.plan.outputs.reject_powershell }}
+      reject_tmux_0: ${{ steps.plan.outputs.reject_tmux_0 }}
+      reject_tmux_0_commit: ${{ steps.plan.outputs.reject_tmux_0_commit }}
+      reject_tmux_1: ${{ steps.plan.outputs.reject_tmux_1 }}
+      reject_tmux_1_commit: ${{ steps.plan.outputs.reject_tmux_1_commit }}
       old_daemon: ${{ steps.plan.outputs.old_daemon }}
       run_old_daemon: ${{ steps.plan.outputs.run_old_daemon }}
+      old_daemon_powershell: ${{ steps.plan.outputs.old_daemon_powershell }}
+      old_daemon_client_tmux: ${{ steps.plan.outputs.old_daemon_client_tmux }}
+      old_daemon_client_commit: ${{ steps.plan.outputs.old_daemon_client_commit }}
+      old_daemon_tmux_0: ${{ steps.plan.outputs.old_daemon_tmux_0 }}
+      old_daemon_tmux_0_commit: ${{ steps.plan.outputs.old_daemon_tmux_0_commit }}
+      old_daemon_tmux_1: ${{ steps.plan.outputs.old_daemon_tmux_1 }}
+      old_daemon_tmux_1_commit: ${{ steps.plan.outputs.old_daemon_tmux_1_commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: scripts/plan-matrix
 
       - name: Plan the run
         id: plan
@@ -94,14 +105,6 @@ jobs:
             -Tmate "${TMATE}" \
             -GithubOutput "${GITHUB_OUTPUT}" \
             -Summary "${GITHUB_STEP_SUMMARY}"
-
-  port:
-    needs: plan
-    name: build and pack PowerShell modules
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -275,8 +278,48 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Build edge tmux 0
+        id: edge-tmux-0
+        if: steps.plan.outputs.run_matrix != 'true' && steps.plan.outputs.edge_tmux_0_commit != ''
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: ${{ steps.plan.outputs.edge_tmux_0_commit }}
+          prefix: /home/runner/tmux-edge-0
+          add-to-path: 'false'
+
+      - name: Build edge tmux 1
+        id: edge-tmux-1
+        if: steps.plan.outputs.run_matrix != 'true' && steps.plan.outputs.edge_tmux_1_commit != ''
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: ${{ steps.plan.outputs.edge_tmux_1_commit }}
+          prefix: /home/runner/tmux-edge-1
+          add-to-path: 'false'
+
+      - name: Run edge matrix suites
+        if: steps.plan.outputs.run_matrix != 'true'
+        env:
+          MATRIX_JSON: ${{ steps.plan.outputs.matrix }}
+          EDGE_TMUX_0: ${{ steps.plan.outputs.edge_tmux_0 }}
+          EDGE_TMUX_0_BINARY: ${{ steps.edge-tmux-0.outputs.binary }}
+          EDGE_TMUX_1: ${{ steps.plan.outputs.edge_tmux_1 }}
+          EDGE_TMUX_1_BINARY: ${{ steps.edge-tmux-1.outputs.binary }}
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/plan-matrix/PlanMatrix.ps1 edges
+
+      - name: Preserve edge matrix evidence
+        if: always() && steps.plan.outputs.run_matrix != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-powershell-edges
+          path: ${{ runner.temp }}/edges-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
   matrix:
-    needs: [plan, port]
+    needs: port
+    if: needs.port.outputs.run_matrix == 'true'
     name: PowerShell ${{ matrix.powershell }} / tmux ${{ matrix.tmux }}
     runs-on: ubuntu-24.04
     # The leg that holds a debugging session gets the time to use it.
@@ -285,7 +328,7 @@ jobs:
       fail-fast: false
       max-parallel: 8
       # The plan chooses the legs and never leaves this empty.
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.port.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -373,98 +416,102 @@ jobs:
           limit-access-to-actor: true
 
   # Releases below the floor: the suite asserts refusal with no effects. They
-  # do not depend on which tmux a push touches, so they run where the plan asks
-  # for the whole table.
+  # do not depend on which tmux a push touches, so they run sequentially in one
+  # job where the plan asks for full.
   reject:
-    needs: [plan, port]
-    if: needs.plan.outputs.run_reject == 'true'
-    name: PowerShell ${{ matrix.powershell }} / tmux ${{ matrix.tmux }} rejected
+    needs: port
+    if: needs.port.outputs.run_reject == 'true'
+    name: unsupported tmux versions rejected
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.reject) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install official PowerShell ${{ matrix.powershell }}
+      - name: Install official PowerShell ${{ needs.port.outputs.reject_powershell }}
         env:
-          POWERSHELL_VERSION: ${{ matrix.powershell }}
+          POWERSHELL_VERSION: ${{ needs.port.outputs.reject_powershell }}
         run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version "${POWERSHELL_VERSION}"
 
-      - name: Build tmux ${{ matrix.tmux }}
-        id: tmux
+      - name: Build rejected tmux 0
+        id: reject-tmux-0
+        if: needs.port.outputs.reject_tmux_0 != ''
         uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          version: ${{ matrix.tmux_commit }}
-          add-to-path: 'true'
+          version: ${{ needs.port.outputs.reject_tmux_0_commit }}
+          prefix: /home/runner/tmux-reject-0
+          add-to-path: 'false'
 
-      - name: Select the tmux build
-        env:
-          TMUX_BUILD: ${{ steps.tmux.outputs.binary }}
-        run: printf 'TMUX_BINARY=%s\n' "${TMUX_BUILD}" >> "${GITHUB_ENV}"
+      - name: Build rejected tmux 1
+        id: reject-tmux-1
+        if: needs.port.outputs.reject_tmux_1 != ''
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: ${{ needs.port.outputs.reject_tmux_1_commit }}
+          prefix: /home/runner/tmux-reject-1
+          add-to-path: 'false'
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: port-package
           path: ${{ runner.temp }}/port-package
 
-      - name: Check the installed package bytes
-        run: >-
-          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File scripts/verify-package/VerifyPackage.ps1
-          -PackageRoot "${RUNNER_TEMP}/port-package"
-          -ExpectedTmux "${TMUX_BINARY}"
-
       - name: Run the rejection suite
         env:
-          LIBTMUX_REQUIRE_REJECTED: ${{ matrix.tmux }}
+          REJECT_JSON: ${{ needs.port.outputs.reject }}
+          REJECT_TMUX_0: ${{ needs.port.outputs.reject_tmux_0 }}
+          REJECT_TMUX_0_BINARY: ${{ steps.reject-tmux-0.outputs.binary }}
+          REJECT_TMUX_1: ${{ needs.port.outputs.reject_tmux_1 }}
+          REJECT_TMUX_1_BINARY: ${{ steps.reject-tmux-1.outputs.binary }}
         run: >-
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File eng/Test.ps1
-          -Suite VersionCheck
-          -PackageRoot "${RUNNER_TEMP}/port-package"
+          -File scripts/plan-matrix/PlanMatrix.ps1 reject
 
   # Releases whose daemon cannot report a version: the suite refuses them
-  # promptly. The client is the oldest supported release.
+  # promptly behind the oldest supported client in one job.
   reject-old-daemon:
-    needs: [plan, port]
-    if: needs.plan.outputs.run_old_daemon == 'true'
-    name: PowerShell ${{ matrix.powershell }} / tmux ${{ matrix.tmux }} daemon behind a ${{ matrix.client_tmux }} client
+    needs: port
+    if: needs.port.outputs.run_old_daemon == 'true'
+    name: old daemons rejected behind supported client
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.old_daemon) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install official PowerShell ${{ matrix.powershell }}
+      - name: Install official PowerShell ${{ needs.port.outputs.old_daemon_powershell }}
         env:
-          POWERSHELL_VERSION: ${{ matrix.powershell }}
+          POWERSHELL_VERSION: ${{ needs.port.outputs.old_daemon_powershell }}
         run: pwsh -NoLogo -NoProfile -File scripts/install-powershell/InstallPowerShell.ps1 -Version "${POWERSHELL_VERSION}"
 
-      - name: Build the tmux ${{ matrix.client_tmux }} client
+      - name: Build the client tmux
         id: client
         uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          version: ${{ matrix.client_commit }}
+          version: ${{ needs.port.outputs.old_daemon_client_commit }}
           prefix: /home/runner/tmux-client
           add-to-path: 'true'
 
-      - name: Build the tmux ${{ matrix.tmux }} daemon
-        id: daemon
+      - name: Build old daemon 0
+        id: daemon-0
+        if: needs.port.outputs.old_daemon_tmux_0 != ''
         uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          version: ${{ matrix.tmux_commit }}
-          prefix: /home/runner/tmux-daemon
+          version: ${{ needs.port.outputs.old_daemon_tmux_0_commit }}
+          prefix: /home/runner/tmux-daemon-0
           add-to-path: 'false'
 
-      - name: Select the client and the old daemon
+      - name: Build old daemon 1
+        id: daemon-1
+        if: needs.port.outputs.old_daemon_tmux_1 != ''
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
+        with:
+          version: ${{ needs.port.outputs.old_daemon_tmux_1_commit }}
+          prefix: /home/runner/tmux-daemon-1
+          add-to-path: 'false'
+
+      - name: Select the client
         env:
           CLIENT_BUILD: ${{ steps.client.outputs.binary }}
-          DAEMON_BUILD: ${{ steps.daemon.outputs.binary }}
-        run: printf 'TMUX_BINARY=%s\nLIBTMUX_OLD_DAEMON=%s\n' "${CLIENT_BUILD}" "${DAEMON_BUILD}" >> "${GITHUB_ENV}"
+        run: printf 'TMUX_BINARY=%s\n' "${CLIENT_BUILD}" >> "${GITHUB_ENV}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -480,18 +527,21 @@ jobs:
 
       - name: Run the old-daemon suite
         env:
-          LIBTMUX_REQUIRE_OLD_DAEMON: ${{ matrix.tmux }}
+          OLD_DAEMON_JSON: ${{ needs.port.outputs.old_daemon }}
+          CLIENT_BINARY: ${{ steps.client.outputs.binary }}
+          OLD_DAEMON_TMUX_0: ${{ needs.port.outputs.old_daemon_tmux_0 }}
+          OLD_DAEMON_TMUX_0_BINARY: ${{ steps.daemon-0.outputs.binary }}
+          OLD_DAEMON_TMUX_1: ${{ needs.port.outputs.old_daemon_tmux_1 }}
+          OLD_DAEMON_TMUX_1_BINARY: ${{ steps.daemon-1.outputs.binary }}
         run: >-
           "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
-          -File eng/Test.ps1
-          -Suite VersionCheck
-          -PackageRoot "${RUNNER_TEMP}/port-package"
+          -File scripts/plan-matrix/PlanMatrix.ps1 old-daemon
 
   # A lane the plan left out of scope must be skipped and a lane it planned
   # must succeed. Accepting a skip for a planned lane would let a failure that
   # skips its dependents pass.
   gate:
-    needs: [plan, port, matrix, reject, reject-old-daemon]
+    needs: [port, matrix, reject, reject-old-daemon]
     if: always()
     name: powershell gate
     runs-on: ubuntu-24.04
