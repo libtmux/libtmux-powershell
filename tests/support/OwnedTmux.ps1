@@ -440,10 +440,16 @@ function Invoke-WithOwnedTmux {
         try {
             Remove-OwnedTmuxFixture $fixture
         } catch {
-            $reported = if ($failure) { $failure } else { $_.Exception }
-            $reported.Data['OwnedTmuxFixture'] = $fixture
+            $cleanup = $_.Exception
+            $cleanup.Data['OwnedTmuxFixture'] = $fixture
             if (-not $failure) { throw }
-            $failure.Data['OwnedTmuxCleanupFailure'] = $_.Exception
+            if (-not $failure.Data.Contains('OwnedTmuxFixture')) {
+                $failure.Data['OwnedTmuxFixture'] = $fixture
+            }
+            $prior = $failure.Data['OwnedTmuxCleanupFailure']
+            $failure.Data['OwnedTmuxCleanupFailure'] = if ($prior) {
+                [AggregateException]::new([Exception[]] @($prior, $cleanup))
+            } else { $cleanup }
         }
     }
 }

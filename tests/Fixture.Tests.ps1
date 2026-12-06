@@ -150,21 +150,51 @@ foreach ($failBody in $false, $true) {
     }
 }
 
-$retryDirectory = New-OwnedTmuxFixture
-try {
-    Set-Item Function:\Remove-Item -Value {
-        [CmdletBinding()]
-        param([string] $LiteralPath, [switch] $Recurse, [switch] $Force)
-        Write-Error 'injected directory removal failure'
+foreach ($failBody in $false, $true) {
+    $ownedFixtures = [Collections.Generic.List[object]]::new()
+    $bodyError = [InvalidOperationException]::new('nested body failure')
+    $failure = $null
+    try {
+        try {
+            & {
+                Set-Item Function:\Remove-Item -Value {
+                    [CmdletBinding()]
+                    param([string] $LiteralPath, [switch] $Recurse, [switch] $Force)
+                    Write-Error 'injected directory removal failure'
+                }
+                Invoke-WithOwnedTmux -ErrorAction Continue {
+                    param($outer)
+                    $ownedFixtures.Add($outer)
+                    Invoke-WithOwnedTmux -ErrorAction Continue {
+                        param($inner)
+                        $ownedFixtures.Add($inner)
+                        if ($failBody) { throw $bodyError }
+                    }
+                }
+            }
+        } catch { $failure = $_.Exception }
+        Assert-True ($null -ne $failure -and $ownedFixtures.Count -eq 2) 'Nested teardown accepted a failed directory removal.'
+        Assert-True ([object]::ReferenceEquals($failure.Data['OwnedTmuxFixture'], $ownedFixtures[1])) 'Nested teardown lost its inner fixture.'
+        $cleanup = $failure.Data['OwnedTmuxCleanupFailure']
+        if ($failBody) {
+            Assert-True ([object]::ReferenceEquals($failure, $bodyError)) 'Nested teardown replaced the body error.'
+            Assert-True ($cleanup -is [AggregateException]) 'Nested teardown lost one of its cleanup errors.'
+            $errors = $cleanup.Flatten().InnerExceptions
+        } else {
+            $errors = @($failure, $cleanup)
+        }
+        Assert-True ($errors.Count -eq 2) 'Nested teardown did not retain both cleanup errors.'
+        for ($i = 0; $i -lt 2; $i++) {
+            $retained = $errors[$i].Data['OwnedTmuxFixture']
+            Assert-True ([object]::ReferenceEquals($retained, $ownedFixtures[1 - $i])) 'A cleanup error lost its fixture.'
+            Assert-True (!$retained.Closed -and (Test-Path -LiteralPath $retained.DirectoryPath)) 'Teardown closed a fixture whose directory remains.'
+            Remove-OwnedTmuxFixture $retained
+            Assert-CleanedUp $retained
+        }
+    } finally {
+        foreach ($owned in $ownedFixtures) { Remove-OwnedTmuxFixture $owned }
     }
-    $deletionFailure = $null
-    try { Remove-OwnedTmuxFixture $retryDirectory -ErrorAction Continue } catch { $deletionFailure = $_.Exception }
-    Assert-True ($null -ne $deletionFailure -and !$retryDirectory.Closed) 'Teardown closed a fixture whose directory remains.'
-} finally {
-    Microsoft.PowerShell.Management\Remove-Item Function:\Remove-Item
-    Remove-OwnedTmuxFixture $retryDirectory
 }
-Assert-CleanedUp $retryDirectory
 
 $registrationFixture = New-OwnedTmuxFixture
 $script:OriginalInvokeOwnedTmux = (Get-Command Invoke-OwnedTmux).ScriptBlock
