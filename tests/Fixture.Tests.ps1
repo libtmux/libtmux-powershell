@@ -110,6 +110,32 @@ try {
 }
 Assert-CleanedUp $emptyFixture
 
+$retryFixture = New-OwnedTmuxFixture
+$pendingClient = $null
+try {
+    # Simulate a client still running after the daemon and its panes have exited.
+    $pendingClient = [Diagnostics.Process]::Start('/bin/sleep', '30')
+    $trackedClient = [Diagnostics.Process]::GetProcessById($pendingClient.Id)
+    $retryFixture.ClientProcesses.Add($trackedClient)
+    $null = $retryFixture.OwnedProcessIds.Add($pendingClient.Id)
+    $cleanupFailure = $null
+    try { Remove-OwnedTmuxFixture $retryFixture } catch { $cleanupFailure = $_.Exception }
+    Assert-True ($null -ne $cleanupFailure -and
+        $cleanupFailure.Message -ceq 'Owned tmux client remains alive after teardown.') 'Teardown lost the live-client failure.'
+    Assert-True (!$pendingClient.HasExited -and
+        (Test-Path -LiteralPath $retryFixture.DirectoryPath)) 'Teardown removed the fixture directory while its client was alive.'
+    Assert-True (!$retryFixture.Closed -and $retryFixture.ServerProcess.HasExited -and
+        !$trackedClient.HasExited) 'Teardown discarded process handles needed to retry cleanup.'
+} finally {
+    if ($pendingClient) {
+        if (!$pendingClient.HasExited) { $pendingClient.Kill() }
+        $null = $pendingClient.WaitForExit(1000)
+        $pendingClient.Dispose()
+    }
+    Remove-OwnedTmuxFixture $retryFixture
+}
+Assert-CleanedUp $retryFixture
+
 $registrationFixture = New-OwnedTmuxFixture
 $script:OriginalInvokeOwnedTmux = (Get-Command Invoke-OwnedTmux).ScriptBlock
 $falseEmptyFailure = $null
