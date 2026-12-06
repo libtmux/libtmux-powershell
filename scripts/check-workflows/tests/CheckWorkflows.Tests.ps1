@@ -37,8 +37,9 @@ function Assert-ReleaseMutation($Old, $New, $Expected) { Assert-Mutation $releas
 # ci.yml follows the plan.
 Assert-Empty (Test-CiWorkflow $ci $manifest) 'ci.yml'
 Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.matrix) }}' "matrix: {tmux: ['3.8']}" 'matrix: the legs must come from the plan'
-Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.reject) }}' "matrix: {tmux: ['3.2a']}" 'reject: the legs must come from the plan'
-Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.old_daemon) }}' "matrix: {tmux: ['3.0a']}" 'reject-old-daemon: the legs must come from the plan'
+Assert-CiMutation 'REJECT_JSON: ${{ needs.port.outputs.reject }}' 'REJECT_JSON: []' 'reject: the legs must come from the plan'
+Assert-CiMutation 'OLD_DAEMON_JSON: ${{ needs.port.outputs.old_daemon }}' 'OLD_DAEMON_JSON: []' 'reject-old-daemon: the legs must come from the plan'
+Assert-CiMutation '      reject_powershell: ${{ steps.plan.outputs.reject_powershell }}' '' "port: must declare output 'reject_powershell'"
 
 # A renamed job would not be found by the release gate.
 Assert-CiMutation "name: PowerShell `${{ matrix.powershell }} / tmux `${{ matrix.tmux }}`n" "name: pwsh `${{ matrix.powershell }} on `${{ matrix.tmux }}`n" "job names differ from the release gate's job set"

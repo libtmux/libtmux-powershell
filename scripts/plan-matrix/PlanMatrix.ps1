@@ -19,7 +19,7 @@ pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 plan -EventName
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0)] [ValidateSet('plan', 'gate', 'edges')] [string] $Action = 'plan',
+    [Parameter(Position = 0)] [ValidateSet('plan', 'gate', 'edges', 'reject', 'old-daemon')] [string] $Action = 'plan',
     [string] $Manifest = (Join-Path $PSScriptRoot 'matrix.json'),
     # github.event_name
     [string] $EventName = '',
@@ -37,7 +37,9 @@ param(
     [string] $PackageRoot = '',
     [string] $EvidenceRoot = '',
     [string] $DefaultPwshRoot = '',
-    [string] $PowerShellInstallRoot = ''
+    [string] $PowerShellInstallRoot = '',
+    [string] $TargetsJson = '',
+    [string] $ClientBinary = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,6 +74,40 @@ if ($Action -ceq 'edges') {
             -RepoRoot $repoRoot -DefaultPwshRoot $pwshDefault -PowerShellInstallRoot $pwshInstall
     } catch [InvalidOperationException] {
         [Console]::Error.WriteLine("edges: $($_.Exception.Message)")
+        exit 1
+    }
+    exit 0
+}
+
+if ($Action -ceq 'reject' -or $Action -ceq 'old-daemon') {
+    try {
+        $pkgRoot = if ($PackageRoot) { $PackageRoot } else { Join-Path $env:RUNNER_TEMP 'port-package' }
+        $pwshExe = if ($DefaultPwshRoot) { Join-Path $DefaultPwshRoot 'pwsh' } else { Join-Path $env:RUNNER_TEMP 'powershell/pwsh' }
+        $repoRoot = Split-Path (Split-Path $PSScriptRoot)
+        if ($Action -ceq 'reject') {
+            $payload = if ($TargetsJson) { $TargetsJson } else { [string] $env:REJECT_JSON }
+            $targets = @($payload | ConvertFrom-Json -AsHashtable)
+            $tmuxMap = if ($TmuxMapJson) { $TmuxMapJson | ConvertFrom-Json -AsHashtable } else {
+                $m = @{}
+                if ($env:REJECT_TMUX_0) { $m[$env:REJECT_TMUX_0] = [string] $env:REJECT_TMUX_0_BINARY }
+                if ($env:REJECT_TMUX_1) { $m[$env:REJECT_TMUX_1] = [string] $env:REJECT_TMUX_1_BINARY }
+                $m
+            }
+            Invoke-RejectLane -Targets $targets -TmuxMap $tmuxMap -Pwsh $pwshExe -PackageRoot $pkgRoot -RepoRoot $repoRoot
+        } else {
+            $payload = if ($TargetsJson) { $TargetsJson } else { [string] $env:OLD_DAEMON_JSON }
+            $targets = @($payload | ConvertFrom-Json -AsHashtable)
+            $client = if ($ClientBinary) { $ClientBinary } else { [string] $env:CLIENT_BINARY }
+            $tmuxMap = if ($TmuxMapJson) { $TmuxMapJson | ConvertFrom-Json -AsHashtable } else {
+                $m = @{}
+                if ($env:OLD_DAEMON_TMUX_0) { $m[$env:OLD_DAEMON_TMUX_0] = [string] $env:OLD_DAEMON_TMUX_0_BINARY }
+                if ($env:OLD_DAEMON_TMUX_1) { $m[$env:OLD_DAEMON_TMUX_1] = [string] $env:OLD_DAEMON_TMUX_1_BINARY }
+                $m
+            }
+            Invoke-OldDaemonLane -Targets $targets -TmuxMap $tmuxMap -ClientBinary $client -Pwsh $pwshExe -PackageRoot $pkgRoot -RepoRoot $repoRoot
+        }
+    } catch [InvalidOperationException] {
+        [Console]::Error.WriteLine("${Action}: $($_.Exception.Message)")
         exit 1
     }
     exit 0

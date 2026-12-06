@@ -13,9 +13,11 @@ $source = 'a' * 40
 $runId = 123
 $bareNames = @(
     'build and pack PowerShell modules'
-    foreach ($shell in '7.4.20', '7.6.10') { foreach ($tmux in '3.3a', '3.4', '3.5', '3.6', '3.7a', '3.7b', '3.7c', '3.8', 'master') { "PowerShell $shell / tmux $tmux" } }
-    'PowerShell 7.4.20 / tmux 3.2a rejected', 'PowerShell 7.4.20 / tmux 3.3 rejected'
-    'PowerShell 7.4.20 / tmux 3.0a daemon behind a 3.3a client', 'PowerShell 7.4.20 / tmux 3.1c daemon behind a 3.3a client'
+    "PowerShell 7.4.20 / tmux 3.3a"
+    "PowerShell 7.4.20 / tmux 3.8"
+    foreach ($tmux in '3.3a', '3.4', '3.5', '3.6', '3.7c', '3.8', 'master') { "PowerShell 7.6.10 / tmux $tmux" }
+    'unsupported tmux versions rejected'
+    'old daemons rejected behind supported client'
     'powershell gate'
 )
 # The release workflow calls ci.yml from a job named ci, and GitHub lists the

@@ -455,10 +455,14 @@ to one of them lands there, and a workflow here moves its pin to take it.
 
 A push and a pull request run the oldest and the newest tmux release in
 [`matrix.json`](../scripts/plan-matrix/matrix.json), each on both PowerShell
-versions. The whole table, tmux master and the refusal lanes run only when a
-dispatch asks for `scope=full`. [`PlanMatrix.ps1`](../scripts/plan-matrix/README.md)
-selects the matrix legs from the manifest and the event. The separate build job
-also checks that both packages import on the minimum PowerShell version.
+versions, inline inside the `build and pack PowerShell modules` job. Endpoints
+on both PowerShell hosts, intermediate supported minors (`3.4`, `3.5`, `3.6`,
+`3.7c`), tmux master, and consolidated refusal lanes run only when a dispatch
+asks for `scope=full` (`13` jobs total; `3.7a` and `3.7b` share the `3.7a+`
+capability rules and remain selectable via `scope=custom`).
+[`PlanMatrix.ps1`](../scripts/plan-matrix/README.md) selects the matrix legs
+from the manifest and the event. The `build and pack PowerShell modules` job
+also checks that both packages import on the minimum PowerShell version (`7.4.0`).
 
 A dispatch runs any branch against a tmux outside the table. The workflow file
 has to be on the default branch before `gh workflow run` finds it. This builds
@@ -506,8 +510,9 @@ runner builds anything.
 
 The [release workflow](workflows/release.yml) publishes the two archives that
 Linux CI tested. By default it calls the [CI workflow](workflows/ci.yml) at
-`scope=full` on the selected `master` commit. This covers the supported tmux
-table, tmux master, the refusal jobs and the aggregate gate. A successful
+`scope=full` on the selected `master` commit. This covers endpoints across both
+PowerShell versions, non-retired intermediate minors and tmux master on `7.6.10`,
+both consolidated refusal jobs, and the aggregate gate (`13` jobs). A successful
 validation retains the archives, their hashes and the CI receipt for 30 days.
 
 Each module archive carries its own `CHANGELOG.md`, and the publisher refuses

@@ -75,8 +75,16 @@ $checks.DispatchDefaultsToTheEdges = {
 $checks.FullRunsTheWholeTable = {
     $plan = Get-Plan workflow_dispatch @{ Scope = 'full' }
     Assert-Same 'full' $plan.scope 'The full scope was not kept.'
-    Assert-Same @($supported + $development) @(Get-Tmux $plan) 'The full scope omits part of the table.'
-    Assert-Same (($supported.Count + $development.Count) * $shells.Count) $plan.matrix.include.Count 'The full scope omits a leg.'
+    $retired = if ($manifest.Contains('fullRetired')) { [string[]] @($manifest.fullRetired) } else { @() }
+    $expectedTmux = @($supported | Where-Object { $_ -cnotin $retired }) + $development
+    Assert-Same $expectedTmux @(Get-Tmux $plan) 'The full scope omits part of the non-retired table.'
+    $expectedLegs = [Collections.Generic.List[string]]::new()
+    foreach ($tmux in $expectedTmux) {
+        $targetShells = if ($tmux -cin @($oldest, $newest)) { $shells } else { @($shells[-1]) }
+        foreach ($shell in $targetShells) { $expectedLegs.Add("$tmux $shell") }
+    }
+    $actualLegs = @($plan.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" })
+    Assert-Same $expectedLegs $actualLegs 'The full scope matrix cells do not match endpoints + primary intermediate minors.'
     Assert-Same @($manifest.rejected | ForEach-Object { $_.tmux }) @($plan.reject | ForEach-Object { $_.tmux }) `
         'The full scope omits a rejected release.'
     Assert-Same @($manifest.oldDaemon | ForEach-Object { $_.tmux }) @($plan.old_daemon | ForEach-Object { $_.tmux }) `
@@ -155,23 +163,25 @@ $checks.ADebugModeMustBeKnown = {
 $checks.TheJobCountAddsUp = {
     Assert-Same 2 (Get-Plan push).expected_jobs 'A push counts the wrong jobs.'
     $full = Get-Plan workflow_dispatch @{ Scope = 'full' }
-    Assert-Same (2 + ($supported.Count + $development.Count) * $shells.Count + $manifest.rejected.Count + $manifest.oldDaemon.Count) `
-        $full.expected_jobs 'A full run counts the wrong jobs.'
+    Assert-Same (2 + $full.matrix.include.Count + 2) $full.expected_jobs 'A full run counts the wrong jobs.'
+    Assert-Same 13 $full.expected_jobs 'A full run should total 13 jobs.'
 }
 $checks.TheManifestAloneDecidesTheTable = {
     $other = @{
-        powershell  = @(@{ version = '9.0.1'; sha256 = '1' * 64 })
+        powershell  = @(@{ version = '9.0.1'; sha256 = '1' * 64 }, @{ version = '9.1.0'; sha256 = '2' * 64 })
         supported   = @(@{ tmux = '9.1'; commit = 'a' * 40 }, @{ tmux = '9.2'; commit = 'b' * 40 },
             @{ tmux = '9.3'; commit = 'c' * 40 })
         development = @(@{ tmux = 'next'; commit = '' })
+        fullRetired = @()
         rejected    = @(@{ tmux = '9.0'; commit = 'd' * 40 })
         oldDaemon   = @(@{ tmux = '8.9'; commit = 'e' * 40 })
     }
     $edges = New-MatrixPlan -Manifest $other -EventName push
-    Assert-Same @('9.1 9.0.1', '9.3 9.0.1') @($edges.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) `
+    Assert-Same @('9.1 9.0.1', '9.1 9.1.0', '9.3 9.0.1', '9.3 9.1.0') @($edges.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) `
         'The edges follow the workflow, not the manifest.'
     $full = New-MatrixPlan -Manifest $other -EventName workflow_dispatch -Scope full
     Assert-Same @('9.1', '9.2', '9.3', 'next') @(Get-Tmux $full) 'The full table follows the workflow, not the manifest.'
+    Assert-Same @('9.1 9.0.1', '9.1 9.1.0', '9.2 9.1.0', '9.3 9.0.1', '9.3 9.1.0', 'next 9.1.0') @($full.matrix.include | ForEach-Object { "$($_.tmux) $($_.powershell)" }) 'Full legs do not follow manifest.'
     Assert-Same @('9.0') @($full.reject | ForEach-Object { $_.tmux }) 'The refusal lane follows the workflow.'
     Assert-Same @('9.1', ('a' * 40)) @($full.old_daemon[0].client_tmux, $full.old_daemon[0].client_commit) `
         'The old-daemon client follows the workflow.'
@@ -198,10 +208,8 @@ $checks.JobNamesFollowThePlan = {
     $names = Get-FullJobNames $manifest
     Assert-Same $full.expected_jobs $names.Count 'The job names miss a job of the full plan.'
     Assert-That $names.Contains("PowerShell $($shells[1]) / tmux master") 'No job name for tmux master.'
-    Assert-That $names.Contains("PowerShell $($shells[0]) / tmux $($manifest.rejected[0].tmux) rejected") `
-        'No job name for a rejected release.'
-    Assert-That $names.Contains("PowerShell $($shells[0]) / tmux $($manifest.oldDaemon[0].tmux) daemon behind a $oldest client") `
-        'No job name for an old daemon.'
+    Assert-That $names.Contains('unsupported tmux versions rejected') 'No job name for the consolidated reject lane.'
+    Assert-That $names.Contains('old daemons rejected behind supported client') 'No job name for the consolidated old-daemon lane.'
     foreach ($fixed in 'build and pack PowerShell modules', 'powershell gate') {
         Assert-That $names.Contains($fixed) "No job name for $fixed."
     }
@@ -293,6 +301,26 @@ Write-Output "Installed PowerShell $Version at $bin"
         $env:PATH = $origPath
         $env:TMUX_BINARY = $origTmux
         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    }
+}
+$checks.ConsolidatedRefusalLanesRunAllVersions = {
+    $seenReject = [Collections.Generic.List[string]]::new()
+    $origPath, $origTmux, $origRej, $origOld, $origReqOld = $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON
+    try {
+        Invoke-RejectLane -Targets @(@{ tmux = '3.2a' }, @{ tmux = '3.3' }) `
+            -TmuxMap @{ '3.2a' = '/opt/r32/tmux'; '3.3' = '/opt/r33/tmux' } `
+            -Pwsh '/opt/pwsh' -PackageRoot '/opt/pkg' -RepoRoot '/opt/repo' `
+            -StepRunner { param($p, $a) $seenReject.Add("$($env:LIBTMUX_REQUIRE_REJECTED)|$($env:TMUX_BINARY)|$($a -join ' ')") }
+        Assert-Same 4 $seenReject.Count 'Invoke-RejectLane did not run VerifyPackage and VersionCheck for each version.'
+        $seenOld = [Collections.Generic.List[string]]::new()
+        Invoke-OldDaemonLane -Targets @(@{ tmux = '3.0a' }, @{ tmux = '3.1c' }) `
+            -TmuxMap @{ '3.0a' = '/opt/d30/tmux'; '3.1c' = '/opt/d31/tmux' } `
+            -ClientBinary '/opt/c33a/tmux' -Pwsh '/opt/pwsh' -PackageRoot '/opt/pkg' -RepoRoot '/opt/repo' `
+            -StepRunner { param($p, $a) $seenOld.Add("$($env:LIBTMUX_REQUIRE_OLD_DAEMON)|$($env:LIBTMUX_OLD_DAEMON)|$($env:TMUX_BINARY)") }
+        Assert-Same @('3.0a|/opt/d30/tmux|/opt/c33a/tmux', '3.1c|/opt/d31/tmux|/opt/c33a/tmux') @($seenOld) `
+            'Invoke-OldDaemonLane did not test each old daemon behind the client.'
+    } finally {
+        $env:PATH, $env:TMUX_BINARY, $env:LIBTMUX_REQUIRE_REJECTED, $env:LIBTMUX_OLD_DAEMON, $env:LIBTMUX_REQUIRE_OLD_DAEMON = $origPath, $origTmux, $origRej, $origOld, $origReqOld
     }
 }
 
