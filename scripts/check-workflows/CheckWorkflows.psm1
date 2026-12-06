@@ -121,7 +121,8 @@ function Test-CiWorkflow([string] $Text, $Manifest = (Read-MatrixManifest)) {
     foreach ($job in 'matrix', 'reject', 'reject-old-daemon') {
         if ((Get-JobField $jobs[$job] 'needs') -cne 'port') { $problems.Add("${job}: needs must be port") }
     }
-    foreach ($outputKey in @((Get-PlanOutputs $full).Keys | Where-Object { $_ -cne 'expected_jobs' })) {
+    $internalOutputs = @('expected_jobs', 'scope', 'edge_tmux_0', 'edge_tmux_0_commit', 'edge_tmux_1', 'edge_tmux_1_commit')
+    foreach ($outputKey in @((Get-PlanOutputs $full).Keys | Where-Object { $_ -cnotin $internalOutputs })) {
         $decl = "      ${outputKey}: `${{ steps.plan.outputs.${outputKey} }}"
         if (!$jobs['port'].Contains($decl)) { $problems.Add("port: must declare output '$outputKey'") }
     }

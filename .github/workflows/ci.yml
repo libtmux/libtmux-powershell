@@ -32,7 +32,8 @@ on:
       pwsh:
         description: >-
           Comma-separated PowerShell versions from scripts/plan-matrix/matrix.json, such as
-          7.4.20,7.6.10. Empty runs both.
+          7.4.20,7.6.10. Empty selects the scope default (both on edges;
+          endpoints plus 7.6.10 intermediates on full).
         type: string
         default: ''
       tmate:
@@ -66,13 +67,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
-      scope: ${{ steps.plan.outputs.scope }}
       matrix: ${{ steps.plan.outputs.matrix }}
       run_matrix: ${{ steps.plan.outputs.run_matrix }}
-      edge_tmux_0: ${{ steps.plan.outputs.edge_tmux_0 }}
-      edge_tmux_0_commit: ${{ steps.plan.outputs.edge_tmux_0_commit }}
-      edge_tmux_1: ${{ steps.plan.outputs.edge_tmux_1 }}
-      edge_tmux_1_commit: ${{ steps.plan.outputs.edge_tmux_1_commit }}
       reject: ${{ steps.plan.outputs.reject }}
       run_reject: ${{ steps.plan.outputs.run_reject }}
       reject_powershell: ${{ steps.plan.outputs.reject_powershell }}
@@ -421,7 +417,7 @@ jobs:
 
   # Releases below the floor: the suite asserts refusal with no effects. They
   # do not depend on which tmux a push touches, so they run sequentially in one
-  # job where the plan asks for the whole table.
+  # job where the plan asks for full.
   reject:
     needs: port
     if: needs.port.outputs.run_reject == 'true'
@@ -466,7 +462,9 @@ jobs:
           REJECT_TMUX_0_BINARY: ${{ steps.reject-tmux-0.outputs.binary }}
           REJECT_TMUX_1: ${{ needs.port.outputs.reject_tmux_1 }}
           REJECT_TMUX_1_BINARY: ${{ steps.reject-tmux-1.outputs.binary }}
-        run: pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 reject
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/plan-matrix/PlanMatrix.ps1 reject
 
   # Releases whose daemon cannot report a version: the suite refuses them
   # promptly behind the oldest supported client in one job.
@@ -535,7 +533,9 @@ jobs:
           OLD_DAEMON_TMUX_0_BINARY: ${{ steps.daemon-0.outputs.binary }}
           OLD_DAEMON_TMUX_1: ${{ needs.port.outputs.old_daemon_tmux_1 }}
           OLD_DAEMON_TMUX_1_BINARY: ${{ steps.daemon-1.outputs.binary }}
-        run: pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 old-daemon
+        run: >-
+          "${RUNNER_TEMP}/powershell/pwsh" -NoLogo -NoProfile
+          -File scripts/plan-matrix/PlanMatrix.ps1 old-daemon
 
   # A lane the plan left out of scope must be skipped and a lane it planned
   # must succeed. Accepting a skip for a planned lane would let a failure that
