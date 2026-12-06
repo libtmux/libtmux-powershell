@@ -1,13 +1,53 @@
-param([Parameter(Mandatory)] [string] $ModuleRoot)
+param(
+    [Parameter(Mandatory)] [string] $ModuleRoot,
+    [switch] $InFixtureProcess
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
-Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
-
 function Assert-Discovery([bool] $Condition, [string] $Message) {
     if (!$Condition) { throw "Workspace discovery: $Message" }
 }
+
+$completion = 'PASS workspace discovery: literal files, deterministic precedence, ambiguity, bounded search, native errors and cancellation admission'
+
+# Give the fixture its own process environment for HOME, PATH and discovery settings.
+if (!$InFixtureProcess) {
+    . "$PSScriptRoot/support/BoundedProcess.ps1"
+    $environmentBefore = @{}
+    foreach ($variable in @('HOME', 'TMUXP_CONFIGDIR', 'XDG_CONFIG_HOME', 'PATH')) {
+        $environmentBefore[$variable] = [Environment]::GetEnvironmentVariable($variable)
+    }
+    $missingCompletion = 'fixture process exited without reporting completion'
+    function Invoke-DiscoveryProcess([string[]] $Arguments) {
+        $startArguments = @('-NoLogo', '-NoProfile', '-NonInteractive') + $Arguments
+        $output = Invoke-BoundedProcess ([Environment]::ProcessPath) $startArguments 30
+        Assert-Discovery (($output -split '\r?\n') -ccontains $completion) "$missingCompletion.`n$output"
+        $output
+    }
+
+    # PowerShell can exit zero when an interrupt stops the fixture before completion.
+    $rejected = $false
+    try {
+        $null = Invoke-DiscoveryProcess @('-Command', 'exit 0')
+    } catch {
+        if ($_.Exception.Message -cnotlike "*$missingCompletion*") { throw }
+        $rejected = $true
+    }
+    Assert-Discovery $rejected 'worker exit without a completion marker was accepted'
+
+    $modulePath = (Resolve-Path -LiteralPath $ModuleRoot).Path
+    $workerOutput = Invoke-DiscoveryProcess @('-File', $PSCommandPath, '-ModuleRoot', $modulePath, '-InFixtureProcess')
+    foreach ($variable in $environmentBefore.Keys) {
+        $actual = [Environment]::GetEnvironmentVariable($variable)
+        Assert-Discovery ($environmentBefore[$variable] -ceq $actual) "fixture did not restore $variable"
+    }
+    $workerOutput
+    return
+}
+
+$moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
+Import-Module (Join-Path (Resolve-Path $ModuleRoot).Path "LibTmux.Workspace/$moduleVersion/LibTmux.Workspace.psd1")
 
 Assert-Discovery ($null -ne (Get-Command 'LibTmux.Workspace\Get-TmuxWorkspace' -ErrorAction SilentlyContinue)) 'installed module has no Get-TmuxWorkspace'
 
@@ -22,10 +62,6 @@ function Assert-DiscoveryOrder($Actual, [string[]] $Expected, [string] $Message)
 }
 
 $fixture = [IO.Directory]::CreateTempSubdirectory('libtmux-powershell-discovery-')
-$savedDiscoveryEnvironment = @{}
-foreach ($variable in @('HOME', 'TMUXP_CONFIGDIR', 'XDG_CONFIG_HOME', 'PATH')) {
-    $savedDiscoveryEnvironment[$variable] = [Environment]::GetEnvironmentVariable($variable)
-}
 $locationPushed = $false
 try {
     $profileDirectory = $fixture.CreateSubdirectory('home')
@@ -208,9 +244,6 @@ try {
     } finally { $cancel.Dispose() }
 } finally {
     if ($locationPushed) { Pop-Location }
-    foreach ($variable in $savedDiscoveryEnvironment.Keys) {
-        [Environment]::SetEnvironmentVariable($variable, $savedDiscoveryEnvironment[$variable])
-    }
     $fixture.Delete($true)
 }
-'PASS workspace discovery: literal files, deterministic precedence, ambiguity, bounded search, native errors and cancellation admission'
+$completion
