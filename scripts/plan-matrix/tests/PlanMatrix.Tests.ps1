@@ -1,4 +1,4 @@
-# Proves the matrix plan picks what each event should run, and that it can fail.
+﻿# Proves the matrix plan picks what each event should run, and that it can fail.
 #
 # Every rule has a check, and most checks have a deliberate break: the rule is
 # replaced with its absence and the check has to notice. A check that passes
@@ -39,12 +39,12 @@ function Assert-Refused([string] $Pattern, [string] $EventName = 'workflow_dispa
     throw "The plan was not refused: $Pattern"
 }
 
-function Get-Needs([string] $Plan = 'success', [string] $Port = 'success', [string] $Matrix = 'success',
-    [string] $Reject = 'skipped', [string] $Old = 'skipped', [bool] $Planned = $false) {
-    $listed = if ($Planned) { 'true' } else { 'false' }
+function Get-Needs([string] $Port = 'success', [string] $Matrix = 'skipped',
+    [string] $Reject = 'skipped', [string] $Old = 'skipped', [bool] $MatrixPlanned = $false, [bool] $LanesPlanned = $false) {
+    $runMatrix = if ($MatrixPlanned) { 'true' } else { 'false' }
+    $listed = if ($LanesPlanned) { 'true' } else { 'false' }
     @{
-        plan                = @{ result = $Plan; outputs = @{ run_reject = $listed; run_old_daemon = $listed } }
-        port                = @{ result = $Port }
+        port                = @{ result = $Port; outputs = @{ run_matrix = $runMatrix; run_reject = $listed; run_old_daemon = $listed } }
         matrix              = @{ result = $Matrix }
         reject              = @{ result = $Reject }
         'reject-old-daemon' = @{ result = $Old }
@@ -153,9 +153,9 @@ $checks.ADebugModeMustBeKnown = {
     Assert-Refused 'tmate must be one of' -With @{ Scope = 'custom'; TmuxRef = 'master'; Pwsh = $shells[0]; Tmate = 'always' }
 }
 $checks.TheJobCountAddsUp = {
-    Assert-Same (3 + 2 * $shells.Count) (Get-Plan push).expected_jobs 'A push counts the wrong jobs.'
+    Assert-Same 2 (Get-Plan push).expected_jobs 'A push counts the wrong jobs.'
     $full = Get-Plan workflow_dispatch @{ Scope = 'full' }
-    Assert-Same (3 + ($supported.Count + $development.Count) * $shells.Count + $manifest.rejected.Count + $manifest.oldDaemon.Count) `
+    Assert-Same (2 + ($supported.Count + $development.Count) * $shells.Count + $manifest.rejected.Count + $manifest.oldDaemon.Count) `
         $full.expected_jobs 'A full run counts the wrong jobs.'
 }
 $checks.TheManifestAloneDecidesTheTable = {
@@ -202,33 +202,98 @@ $checks.JobNamesFollowThePlan = {
         'No job name for a rejected release.'
     Assert-That $names.Contains("PowerShell $($shells[0]) / tmux $($manifest.oldDaemon[0].tmux) daemon behind a $oldest client") `
         'No job name for an old daemon.'
-    foreach ($fixed in 'plan', 'build and pack PowerShell modules', 'powershell gate') {
+    foreach ($fixed in 'build and pack PowerShell modules', 'powershell gate') {
         Assert-That $names.Contains($fixed) "No job name for $fixed."
     }
     Assert-That (!(Get-PlanJobNames (Get-Plan push)).Contains("PowerShell $($shells[0]) / tmux master")) 'An edges run names tmux master.'
+    Assert-Same 2 (Get-PlanJobNames (Get-Plan push)).Count 'An edges run does not run inline in the build job.'
 }
 $checks.TheGatePassesWhatThePlanScheduled = {
-    Assert-Same 0 @(Test-GateNeeds (Get-Needs)).Count 'The gate refused a run with no lanes.'
-    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Reject success -Old success -Planned $true)).Count 'The gate refused the lanes it scheduled.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs)).Count 'The gate refused an edges run with skipped matrix and lanes.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Matrix success -MatrixPlanned $true)).Count 'The gate refused a planned matrix run.'
+    Assert-Same 0 @(Test-GateNeeds (Get-Needs -Matrix success -Reject success -Old success -MatrixPlanned $true -LanesPlanned $true)).Count 'The gate refused the lanes it scheduled.'
 }
-$checks.TheGateNeedsThePlanThePackageAndTheMatrix = {
-    foreach ($broken in @((Get-Needs -Plan failure), (Get-Needs -Port failure), (Get-Needs -Port skipped),
-            (Get-Needs -Matrix failure), (Get-Needs -Matrix cancelled))) {
-        Assert-That (@(Test-GateNeeds $broken).Count -gt 0) 'The gate passed a failed or skipped required job.'
+$checks.TheGateNeedsThePackageAndPlannedMatrix = {
+    foreach ($broken in @((Get-Needs -Port failure), (Get-Needs -Port skipped),
+            (Get-Needs -Matrix failure -MatrixPlanned $true), (Get-Needs -Matrix cancelled -MatrixPlanned $true),
+            (Get-Needs -Matrix skipped -MatrixPlanned $true), (Get-Needs -Matrix success -MatrixPlanned $false))) {
+        Assert-That (@(Test-GateNeeds $broken).Count -gt 0) 'The gate passed a failed, skipped, or unplanned required job.'
     }
-    $missing = Get-Needs
+    $missing = Get-Needs -Matrix success -MatrixPlanned $true
     $missing.Remove('matrix')
     Assert-That (@(Test-GateNeeds $missing).Count -gt 0) 'The gate passed a missing matrix job.'
 }
 $checks.APlannedLaneThatWasSkippedFailsTheGate = {
-    foreach ($needs in @((Get-Needs -Reject skipped -Old success -Planned $true), (Get-Needs -Reject success -Old skipped -Planned $true),
-            (Get-Needs -Reject failure -Old success -Planned $true))) {
+    foreach ($needs in @((Get-Needs -Matrix success -Reject skipped -Old success -MatrixPlanned $true -LanesPlanned $true),
+            (Get-Needs -Matrix success -Reject success -Old skipped -MatrixPlanned $true -LanesPlanned $true),
+            (Get-Needs -Matrix success -Reject failure -Old success -MatrixPlanned $true -LanesPlanned $true))) {
         Assert-That (@(Test-GateNeeds $needs).Count -gt 0) 'The gate passed a planned lane that did not succeed.'
     }
 }
 $checks.ALaneThePlanLeftOutMustNotHaveRun = {
     Assert-That (@(Test-GateNeeds (Get-Needs -Reject success)).Count -gt 0) 'The gate passed a lane the plan left out.'
     Assert-That (@(Test-GateNeeds (Get-Needs -Old failure)).Count -gt 0) 'The gate passed a failed unplanned lane.'
+}
+$checks.InlineEdgesRunsAllCellsAndRestoresEnvironment = {
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ("edge-matrix-test-$([Guid]::NewGuid().ToString('N'))")
+    $repo = Join-Path $temp 'repo'
+    $pkg = Join-Path $temp 'pkg'
+    $ev = Join-Path $temp 'evidence'
+    $null = New-Item -ItemType Directory -Path (Join-Path $repo 'build'), $pkg, $ev -Force
+    '{"packages":[]}' | Set-Content -LiteralPath (Join-Path $pkg 'package-evidence.json')
+    $cells = @(
+        @{ powershell = '7.4.20'; tmux = '3.3a'; slug = '3.3a' }
+        @{ powershell = '7.6.10'; tmux = '3.8'; slug = '3.8' }
+    )
+    $map = @{ '3.3a' = '/opt/tmux-3.3a/bin/tmux'; '3.8' = '/opt/tmux-3.8/bin/tmux' }
+    $seen = [Collections.Generic.List[string]]::new()
+    $origPath = $env:PATH
+    $origTmux = $env:TMUX_BINARY
+    $resolver = { param($v) "/opt/pwsh-$v/pwsh" }
+    $runner = {
+        param($p, $a)
+        $seen.Add("$p|$($a -join ' ')|$($env:TMUX_BINARY)|$($env:PATH.Split([IO.Path]::PathSeparator)[0])")
+        if ($p -like '*7.4.20*' -and $a -ccontains 'Product') { throw [InvalidOperationException]::new('injected cell 1 failure') }
+    }
+    try {
+        $failed = $false
+        try {
+            Invoke-EdgeMatrix -Cells $cells -TmuxMap $map -PackageRoot $pkg -EvidenceRoot $ev -RepoRoot $repo `
+                -DefaultPwshRoot '/opt/pwsh-7.4' -PowerShellInstallRoot '/opt' `
+                -PwshResolver $resolver -StepRunner $runner
+        } catch [InvalidOperationException] { $failed = $true }
+        Assert-That $failed 'A failing edge cell did not fail Invoke-EdgeMatrix.'
+        Assert-That (@($seen | Where-Object { $_ -like '/opt/pwsh-7.6.10/pwsh*' }).Count -eq 4) 'A cell failure stopped later edge cells from running.'
+        Assert-That ($env:PATH -ceq $origPath -and $env:TMUX_BINARY -ceq $origTmux) 'Invoke-EdgeMatrix leaked PATH or TMUX_BINARY.'
+        Assert-That (Test-Path -LiteralPath (Join-Path $ev 'powershell-7.6.10-tmux-3.8/package-evidence.json')) 'Invoke-EdgeMatrix dropped cell evidence.'
+        $cli = Join-Path $PSScriptRoot '../PlanMatrix.ps1'
+        $pwshExe = [Environment]::ProcessPath
+        $null = & $pwshExe -NoLogo -NoProfile -File $cli edges `
+            -MatrixJson '{"include":[{"powershell":"7.4.20","tmux":"3.3a","slug":"3.3a"}]}' `
+            -TmuxMapJson '{}' -PackageRoot $pkg -EvidenceRoot $ev `
+            -DefaultPwshRoot '/opt/pwsh-7.4' -PowerShellInstallRoot '/opt' 2>$null
+        Assert-That ($LASTEXITCODE -eq 1) "PlanMatrix.ps1 edges did not exit 1 on failure (exit $LASTEXITCODE)."
+        $stubInstaller = Join-Path $temp 'install-stub.ps1'
+        $installRoot = Join-Path $temp 'ps-install'
+        @'
+param([string] $Version, [string] $Destination)
+$null = New-Item -ItemType Directory -Force -Path $Destination
+$bin = Join-Path $Destination 'pwsh'
+Set-Content -LiteralPath $bin -Value '#!/bin/sh'
+Write-Output "Installed PowerShell $Version at $bin"
+'@ | Set-Content -LiteralPath $stubInstaller
+        $resolvedBin = & $module {
+            param($v, $defRoot, $instRoot, $inst)
+            Resolve-EdgePwsh $v $defRoot $instRoot $inst
+        } '7.6.10' (Split-Path $pwshExe) $installRoot $stubInstaller
+        $expectedBin = Join-Path $installRoot 'powershell-7.6.10/pwsh'
+        Assert-That ($resolvedBin -is [string] -and $resolvedBin -ceq $expectedBin) `
+            "Resolve-EdgePwsh returned noisy output instead of '$expectedBin': $resolvedBin"
+    } finally {
+        $env:PATH = $origPath
+        $env:TMUX_BINARY = $origTmux
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    }
 }
 
 # A deliberate break swaps one rule of the module for its absence, or changes one
@@ -263,13 +328,12 @@ $breaks = @(
     @('an unknown debug mode is accepted', 'Set-PlanTmate', { param([string] $EventName, [string] $Mode, $Cells, $Lanes) }, 'ADebugModeMustBeKnown'),
     @('the job count omits the fixed jobs', '$FixedJobs', 0, 'TheJobCountAddsUp'),
     @('an empty matrix is emitted', 'Assert-PlanCells', { param($Cells) }, 'TheMatrixIsNeverEmpty'),
-    @('the job names omit the matrix', 'Get-PlanJobNames', { param($Plan) , [Collections.Generic.HashSet[string]]::new([string[]] @('plan')) }, 'JobNamesFollowThePlan'),
+    @('the job names omit the matrix', 'Get-PlanJobNames', { param($Plan) , [Collections.Generic.HashSet[string]]::new([string[]] @('build and pack PowerShell modules')) }, 'JobNamesFollowThePlan'),
     @('the gate ignores the refusal lanes', 'shadow:Test-GateNeeds', (Get-GateWithout '^reject'), 'APlannedLaneThatWasSkippedFailsTheGate'),
     @('the gate lets an unplanned lane run', 'shadow:Test-GateNeeds', (Get-GateWithout 'not skipped'), 'ALaneThePlanLeftOutMustNotHaveRun'),
-    @('the gate expects every lane skipped', 'shadow:Test-GateNeeds', { param($Needs) $Needs.plan.outputs = @{ run_reject = 'false'; run_old_daemon = 'false' }; & $original['Test-GateNeeds'] $Needs }, 'TheGatePassesWhatThePlanScheduled'),
-    @('the gate ignores the matrix', 'shadow:Test-GateNeeds', (Get-GateWithout '^matrix'), 'TheGateNeedsThePlanThePackageAndTheMatrix'),
-    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePlanThePackageAndTheMatrix'),
-    @('the gate ignores the plan', 'shadow:Test-GateNeeds', (Get-GateWithout '^plan'), 'TheGateNeedsThePlanThePackageAndTheMatrix')
+    @('the gate expects every lane skipped', 'shadow:Test-GateNeeds', { param($Needs) $Needs.port.outputs = @{ run_matrix = 'false'; run_reject = 'false'; run_old_daemon = 'false' }; & $original['Test-GateNeeds'] $Needs }, 'TheGatePassesWhatThePlanScheduled'),
+    @('the gate ignores the matrix', 'shadow:Test-GateNeeds', (Get-GateWithout '^matrix'), 'TheGateNeedsThePackageAndPlannedMatrix'),
+    @('the gate ignores the package build', 'shadow:Test-GateNeeds', (Get-GateWithout '^port'), 'TheGateNeedsThePackageAndPlannedMatrix')
 )
 
 # Run every check against the real module.

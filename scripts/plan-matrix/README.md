@@ -7,8 +7,9 @@ event into the matrix that [`ci.yml`](../../.github/workflows/ci.yml) runs.
 The build job separately installs both modules on the exact PowerShell
 minimum. That host runs only the by-name install and import check.
 
-`ci.yml` runs it twice, in the `plan` and `gate` jobs. A contributor runs it to
-see what a dispatch would cover.
+`ci.yml` runs `plan` inside the build job, `edges` inline for default `edges`
+runs, and `gate` at the end. A contributor runs `plan` to see what a dispatch
+would cover.
 
 ## Plan a run
 

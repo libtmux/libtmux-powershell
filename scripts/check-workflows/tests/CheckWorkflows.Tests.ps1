@@ -36,23 +36,24 @@ function Assert-ReleaseMutation($Old, $New, $Expected) { Assert-Mutation $releas
 
 # ci.yml follows the plan.
 Assert-Empty (Test-CiWorkflow $ci $manifest) 'ci.yml'
-Assert-CiMutation 'matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}' "matrix: {tmux: ['3.8']}" 'matrix: the legs must come from the plan'
-Assert-CiMutation 'matrix: ${{ fromJSON(needs.plan.outputs.reject) }}' "matrix: {tmux: ['3.2a']}" 'reject: the legs must come from the plan'
-Assert-CiMutation 'matrix: ${{ fromJSON(needs.plan.outputs.old_daemon) }}' "matrix: {tmux: ['3.0a']}" 'reject-old-daemon: the legs must come from the plan'
+Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.matrix) }}' "matrix: {tmux: ['3.8']}" 'matrix: the legs must come from the plan'
+Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.reject) }}' "matrix: {tmux: ['3.2a']}" 'reject: the legs must come from the plan'
+Assert-CiMutation 'matrix: ${{ fromJSON(needs.port.outputs.old_daemon) }}' "matrix: {tmux: ['3.0a']}" 'reject-old-daemon: the legs must come from the plan'
 
 # A renamed job would not be found by the release gate.
 Assert-CiMutation "name: PowerShell `${{ matrix.powershell }} / tmux `${{ matrix.tmux }}`n" "name: pwsh `${{ matrix.powershell }} on `${{ matrix.tmux }}`n" "job names differ from the release gate's job set"
 Assert-CiMutation 'name: powershell gate' 'name: gate' "must be named 'powershell gate'"
-Assert-CiMutation "    name: plan`n" "    name: planning`n" "must be named 'plan'"
+Assert-CiMutation '    name: build and pack PowerShell modules' '    name: port modules' "must be named 'build and pack PowerShell modules'"
 
 # A lane runs only when the plan asked for it.
-Assert-CiMutation "if: needs.plan.outputs.run_reject == 'true'" 'if: always()' "reject: if must be the plan's run_reject output"
-Assert-CiMutation "if: needs.plan.outputs.run_old_daemon == 'true'" 'if: true' "reject-old-daemon: if must be the plan's run_old_daemon output"
+Assert-CiMutation "if: needs.port.outputs.run_matrix == 'true'" 'if: always()' "matrix: if must be the plan's run_matrix output"
+Assert-CiMutation "if: needs.port.outputs.run_reject == 'true'" 'if: always()' "reject: if must be the plan's run_reject output"
+Assert-CiMutation "if: needs.port.outputs.run_old_daemon == 'true'" 'if: true' "reject-old-daemon: if must be the plan's run_old_daemon output"
 
-# Jobs wait for the plan.
-Assert-CiMutation "    needs: plan`n    name: build and pack" "    needs: []`n    name: build and pack" 'port: needs must be plan'
-$legName = "    needs: [plan, port]`n    name: PowerShell `${{ matrix.powershell }} / tmux `${{ matrix.tmux }}`n"
-Assert-CiMutation $legName $legName.Replace('[plan, port]', '[port]') 'matrix: needs must be [plan, port]'
+# Downstream jobs wait on port only.
+Assert-CiMutation "    name: build and pack PowerShell modules" "    needs: other`n    name: build and pack PowerShell modules" 'port: must not wait on another job'
+$legName = "    needs: port`n    if: needs.port.outputs.run_matrix == 'true'`n    name: PowerShell `${{ matrix.powershell }} / tmux `${{ matrix.tmux }}`n"
+Assert-CiMutation $legName $legName.Replace('needs: port', 'needs: other') 'matrix: needs must be port'
 
 # tmux builds through libtmux/setup-tmux.
 $gitRefInput = 'version: ${{ matrix.tmux_commit || format(''ref:{0}'', matrix.tmux) }}'
@@ -61,7 +62,7 @@ Assert-CiMutation 'name: Select the tmux build' "name: Build tmux`n        run: 
 
 # The gate keeps checking the plan.
 Assert-CiMutation 'run: pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 gate' 'run: true' 'gate: must check the needs context'
-Assert-CiMutation 'needs: [plan, port, matrix, reject, reject-old-daemon]' 'needs: [port, matrix]' 'gate: needs must list'
+Assert-CiMutation 'needs: [port, matrix, reject, reject-old-daemon]' 'needs: [port, matrix]' 'gate: needs must list'
 Assert-CiMutation "    if: always()`n    name: powershell gate" "    name: powershell gate" 'gate: if must be always()'
 
 # The CI can be called at a scope.

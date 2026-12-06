@@ -19,7 +19,7 @@ pwsh -NoLogo -NoProfile -File scripts/plan-matrix/PlanMatrix.ps1 plan -EventName
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0)] [ValidateSet('plan', 'gate')] [string] $Action = 'plan',
+    [Parameter(Position = 0)] [ValidateSet('plan', 'gate', 'edges')] [string] $Action = 'plan',
     [string] $Manifest = (Join-Path $PSScriptRoot 'matrix.json'),
     # github.event_name
     [string] $EventName = '',
@@ -30,7 +30,14 @@ param(
     # The GITHUB_OUTPUT file.
     [string] $GithubOutput,
     # The GITHUB_STEP_SUMMARY file.
-    [string] $Summary
+    [string] $Summary,
+    # Inputs for the edges action.
+    [string] $MatrixJson = '',
+    [string] $TmuxMapJson = '',
+    [string] $PackageRoot = '',
+    [string] $EvidenceRoot = '',
+    [string] $DefaultPwshRoot = '',
+    [string] $PowerShellInstallRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +49,32 @@ if ($Action -ceq 'gate') {
     $problems = @(Test-GateNeeds ($json | ConvertFrom-Json -AsHashtable))
     foreach ($problem in $problems) { [Console]::Error.WriteLine("gate: $problem") }
     exit [int] ($problems.Count -gt 0)
+}
+
+if ($Action -ceq 'edges') {
+    try {
+        $matrixPayload = if ($MatrixJson) { $MatrixJson } else { [string] $env:MATRIX_JSON }
+        $cells = ($matrixPayload | ConvertFrom-Json -AsHashtable).include
+        $tmuxMap = if ($TmuxMapJson) {
+            $TmuxMapJson | ConvertFrom-Json -AsHashtable
+        } else {
+            $map = @{}
+            if ($env:EDGE_TMUX_0) { $map[$env:EDGE_TMUX_0] = [string] $env:EDGE_TMUX_0_BINARY }
+            if ($env:EDGE_TMUX_1) { $map[$env:EDGE_TMUX_1] = [string] $env:EDGE_TMUX_1_BINARY }
+            $map
+        }
+        $pkgRoot = if ($PackageRoot) { $PackageRoot } else { Join-Path $env:RUNNER_TEMP 'port-package' }
+        $evRoot = if ($EvidenceRoot) { $EvidenceRoot } else { Join-Path $env:RUNNER_TEMP 'edges-evidence' }
+        $pwshDefault = if ($DefaultPwshRoot) { $DefaultPwshRoot } else { Join-Path $env:RUNNER_TEMP 'powershell' }
+        $pwshInstall = if ($PowerShellInstallRoot) { $PowerShellInstallRoot } else { [string] $env:RUNNER_TEMP }
+        $repoRoot = Split-Path (Split-Path $PSScriptRoot)
+        Invoke-EdgeMatrix -Cells $cells -TmuxMap $tmuxMap -PackageRoot $pkgRoot -EvidenceRoot $evRoot `
+            -RepoRoot $repoRoot -DefaultPwshRoot $pwshDefault -PowerShellInstallRoot $pwshInstall
+    } catch [InvalidOperationException] {
+        [Console]::Error.WriteLine("edges: $($_.Exception.Message)")
+        exit 1
+    }
+    exit 0
 }
 
 try {
