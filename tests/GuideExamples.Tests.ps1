@@ -174,21 +174,22 @@ $assertions = @{
             Assert-Guide ($o.Server -is [LibTmux.Server] -and !$o.Server.IsMaterialized -and
                 $o.Server.ConnectionOptions.SocketName -cmatch '^libtmux-readme-[a-f0-9]{32}$') 'endpoint identity'
         } }
-    'readme.install.import' = @{ Group = 'Pure'; Count = 0; Prepare = {
-            param($c)
-            $c.PriorReviewModuleRoot = $env:LIBTMUX_REVIEW_MODULE_ROOT
-            $env:LIBTMUX_REVIEW_MODULE_ROOT = $ModuleRoot
+    'readme.install.import' = @{ Group = 'Pure'; Count = 0; FromCheckoutRoot = $true; Invoke = {
+            param([scriptblock] $Example)
+            $priorReviewRoot = $env:LIBTMUX_REVIEW_MODULE_ROOT
+            try {
+                $env:LIBTMUX_REVIEW_MODULE_ROOT = $ModuleRoot
+                . $Example
+            } finally { $env:LIBTMUX_REVIEW_MODULE_ROOT = $priorReviewRoot }
         }; Assert = {
             param($o)
-            try {
-                foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
-                    $loaded = @(Get-Module -Name $name)
-                    Assert-Guide ($loaded.Count -eq 1 -and
-                        $loaded[0].ModuleBase -ceq (Join-Path $ModuleRoot "$name/$moduleVersion")) 'README exact staged module import'
-                }
-            } finally { $env:LIBTMUX_REVIEW_MODULE_ROOT = $o.Context.PriorReviewModuleRoot }
+            foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
+                $loaded = @(Get-Module -Name $name)
+                Assert-Guide ($loaded.Count -eq 1 -and
+                    $loaded[0].ModuleBase -ceq (Join-Path $ModuleRoot "$name/$moduleVersion")) 'README exact staged module import'
+            }
         } }
-    'readme.quickstart' = @{ Group = 'Readme'; Count = 2; Assert = {
+    'readme.quickstart' = @{ Group = 'Readme'; Count = 2; FromCheckoutRoot = $true; Assert = {
             param($o)
             Assert-Guide ($o.Result[0].Name -ceq 'editor' -and
                 $o.Result[0].PaneIds -ceq '%0, %1' -and
@@ -332,14 +333,14 @@ $assertions = @{
                 @($o.Server | Get-TmuxClient).Count -eq 0 -and
                 (Get-GuideField $o.Context 'fixture:0.0' '#{session_id}|#{window_id}|#{pane_id}|#{pane_pid}') -ceq $o.Context.Anchor) 'control reply, client cleanup and borrowed topology'
         } }
-    'commands.concurrent' = @{ Group = 'Commands'; Count = 3; Assert = {
+    'commands.concurrent' = @{ Group = 'Commands'; Count = 3; FromCheckoutRoot = $true; Assert = {
             param($o)
             Assert-Guide (($o.Result.Index -join '|') -ceq '0|1|2' -and
                 ($o.Result.StandardOutputLines -join '|') -ceq 'api|worker|scheduler' -and
                 @($o.Result | Where-Object { $_.ExitCode -ne 0 -or $_.StandardErrorLines.Count -ne 0 }).Count -eq 0 -and
                 ($o.Result | Measure-Object Utf8Bytes -Sum).Sum -le 4096) 'bounded process results retain input order and attribution'
         } }
-    'commands.concurrent-control' = @{ Group = 'Commands'; Count = 3; Assert = {
+    'commands.concurrent-control' = @{ Group = 'Commands'; Count = 3; FromCheckoutRoot = $true; Assert = {
             param($o)
             $ordered = @($o.Result | Sort-Object Index)
             $expected = Get-GuideField $o.Context 'fixture:0.0' '#{session_name}|#{window_name}|#{pane_id}'
@@ -1192,7 +1193,17 @@ function Invoke-GuideUnit([string] $Id, [hashtable] $Context) {
         $PSNativeCommandUseErrorActionPreference = $true
     }
     $before = if ($entry.Group -ne 'Pure') { Get-GuideTraceCount $Context } else { 0 }
-    $result = @(. $sources[$Id].Code)
+    $sourceCode = $sources[$Id].Code
+    $fromCheckoutRoot = $entry['FromCheckoutRoot']
+    if ($fromCheckoutRoot) { Push-Location -LiteralPath $root }
+    try {
+        $result = @(
+            if ($entry.ContainsKey('Invoke')) { . $entry.Invoke $sourceCode }
+            else { . $sourceCode }
+        )
+    } finally {
+        if ($fromCheckoutRoot) { Pop-Location }
+    }
     $Context.Executed.Add($Id)
     if ($entry.Group -eq 'Create' -or $Id -ceq 'workspace.06-apply') { Register-OwnedTmuxPane $Context.Fixture }
     Assert-Guide ($entry.Count -lt 0 -or $result.Count -eq $entry.Count) "$Id output cardinality"

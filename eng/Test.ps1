@@ -71,14 +71,15 @@ function Wait-TestScript {
     }
 }
 
-function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [string] $ModuleRoot, [string] $InstallHome) {
+function Invoke-TestScript([string] $Script, [string[]] $Arguments = @(), [string] $ModuleRoot,
+    [string] $InstallHome, [string] $WorkingDirectory = $root) {
     if ($parallelTests) {
         while ($activeTests.Count -ge $workerLimit) { Wait-TestScript }
         if ($workerFailures.Count) { return }
     }
     $start = [Diagnostics.ProcessStartInfo]::new($pwsh)
     $start.UseShellExecute = $false
-    $start.WorkingDirectory = $root
+    $start.WorkingDirectory = $WorkingDirectory
     Clear-TestSandboxSelector $start
     if ($InstallHome) {
         # PSResourceGet uses HOME to install and XDG paths to find repository settings.
@@ -352,11 +353,12 @@ try {
                 }
             }
             if ($Suite -eq 'Guides' -or $runDocumentation) {
-                Invoke-TestScript 'tests/ReadmeWorkflow.Tests.ps1' @('-ModuleRoot', $installed) $installed
+                # Exercise the examples from an isolated consumer directory, as the Gallery check does.
+                Invoke-TestScript 'tests/ReadmeWorkflow.Tests.ps1' @('-ModuleRoot', $installed) $installed -WorkingDirectory $sandbox
                 foreach ($group in @('Lifecycle', 'OperationsConfiguration', 'OperationsInteraction', 'Planning')) {
                     $arguments = @('-ModuleRoot', $installed, '-RunExamples', '-ExampleGroup', $group)
                     if ($runDocumentation) { $arguments += '-Phase', 'Examples', '-AdmissionPath', $guideAdmission }
-                    Invoke-TestScript 'tests/GuideExamples.Tests.ps1' $arguments $installed
+                    Invoke-TestScript 'tests/GuideExamples.Tests.ps1' $arguments $installed -WorkingDirectory $sandbox
                 }
             }
             while ($activeTests.Count) { Wait-TestScript }

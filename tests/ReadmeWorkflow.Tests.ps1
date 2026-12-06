@@ -107,10 +107,14 @@ foreach ($id in @('readme.install.import', 'readme.quickstart', 'read.endpoint',
     $blocks[$id] = Get-ReadmeBlock $id
 }
 $priorReviewRoot = $env:LIBTMUX_REVIEW_MODULE_ROOT
+Push-Location -LiteralPath $root
 try {
     $env:LIBTMUX_REVIEW_MODULE_ROOT = $moduleRootPath
     . $blocks['readme.install.import']
-} finally { $env:LIBTMUX_REVIEW_MODULE_ROOT = $priorReviewRoot }
+} finally {
+    $env:LIBTMUX_REVIEW_MODULE_ROOT = $priorReviewRoot
+    Pop-Location
+}
 foreach ($name in @('LibTmux', 'LibTmux.Workspace')) {
     $loaded = @(Get-Module -Name $name)
     Assert-Readme ($loaded.Count -eq 1 -and
