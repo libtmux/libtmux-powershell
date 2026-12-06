@@ -7,8 +7,9 @@ event into the matrix that [`ci.yml`](../../.github/workflows/ci.yml) runs.
 The build job separately installs both modules on the exact PowerShell
 minimum. That host runs only the by-name install and import check.
 
-`ci.yml` runs it twice, in the `plan` and `gate` jobs. A contributor runs it to
-see what a dispatch would cover.
+`ci.yml` runs `plan` inside the build job, `edges` inline for default `edges`
+runs, and `gate` at the end. A contributor runs `plan` to see what a dispatch
+would cover.
 
 ## Plan a run
 
@@ -27,7 +28,7 @@ justify exits 1 with `plan:` and the reason.
 | Scope | What runs |
 | --- | --- |
 | `edges` | The oldest and the newest supported tmux, on every PowerShell. The default for a push, a pull request and a dispatch. |
-| `full` | The whole table, tmux master and the refusal lanes. A Gallery release is bound to this run. |
+| `full` | Endpoints `3.3a` and `3.8` across every PowerShell, intermediate supported minors (`3.4`, `3.5`, `3.6`, `3.7c`) plus `master` on the newest PowerShell, and consolidated client and old-daemon refusal lanes (`13` jobs total). A Gallery release is bound to this run. |
 | `custom` | Only the tmux refs named in `-TmuxRef`, at most eight. |
 
 ## Check the gate

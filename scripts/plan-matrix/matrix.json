@@ -51,6 +51,10 @@
       "commit": ""
     }
   ],
+  "fullRetired": [
+    "3.7a",
+    "3.7b"
+  ],
   "rejected": [
     {
       "tmux": "3.2a",
