@@ -723,14 +723,17 @@ request; scaffold work does not establish a release process.
 
 ## Repository metadata
 
-[repository.json](repository.json) records the description,
-visibility, default branch, topics, and issue labels for both repositories:
+[repository.json](repository.json) records the description, visibility,
+default branch, topics, and labels for both repositories.
 
-- `origin`: [libtmux/libtmux-powershell](https://github.com/libtmux/libtmux-powershell).
-- `tony`: [tony/libtmux-powershell](https://github.com/tony/libtmux-powershell).
+- `origin` is the public organization repository,
+  [libtmux/libtmux-powershell](https://github.com/libtmux/libtmux-powershell).
+- `tony` is the private, independent personal repository,
+  [tony/libtmux-powershell](https://github.com/tony/libtmux-powershell).
 
-The organization repository is public; the personal repository is private.
-Both use `master` as the default branch and are independent repositories.
-The personal repository is not a GitHub fork. Git does not apply the metadata
-file automatically; apply settings through the GitHub CLI or API and verify
-both repositories afterward.
+Both repositories use `master` as their default branch. The top-level `labels`
+list applies to both. `labels_by_remote.origin` lists the additional issue
+triage labels for the public repository.
+
+Apply settings manually through the GitHub CLI or API and verify them on the
+intended remote.
