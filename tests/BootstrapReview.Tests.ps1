@@ -144,6 +144,32 @@ try {
         throw 'The build did not attempt to pack the detached source.'
     }
     'PASS detached core source provenance'
+
+    Invoke-Git @('-C', $wrongCore, 'checkout', '--quiet', '-b', 'inventory-test')
+    $badIndex = Join-Path $temporary 'unreadable-index'
+    Set-Content -LiteralPath $badIndex -Value 'bad' -NoNewline
+    $priorIndex = $env:GIT_INDEX_FILE
+    try {
+        $env:GIT_INDEX_FILE = $badIndex
+        & {
+            function dotnet {
+                $outputIndex = [Array]::IndexOf($args, '-o')
+                $receipt = Get-ChildItem -LiteralPath $args[$outputIndex + 1] -Filter 'source-*.json' |
+                    Get-Content -Raw | ConvertFrom-Json
+                throw "Pack ran after source enumeration failed and recorded $($receipt.files.Count) files."
+            }
+            try { & $buildScript -PackCore -CoreSource $wrongCore }
+            catch {
+                if ($_.Exception.Message -cne 'Cannot enumerate dependency source files.') { throw }
+                return
+            }
+            throw 'The build accepted a source whose files could not be enumerated.'
+        }
+    } finally { $env:GIT_INDEX_FILE = $priorIndex }
+    if (Get-ChildItem -LiteralPath (Join-Path $checkout 'build/nuget') -Force) {
+        throw 'Refusing the unreadable source left output in the local package feed.'
+    }
+    'PASS unreadable core source inventory refused before pack'
 } finally {
     Remove-Item -LiteralPath $temporary -Recurse -Force
 }
