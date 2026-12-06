@@ -34,13 +34,13 @@ Install the module with `pwsh` 7.4 or newer and tmux 3.3a or newer, on Linux
 or WSL:
 
 ```console
-$ Install-PSResource -Name LibTmux
+PS> Install-PSResource -Name LibTmux
 ```
 
 Import it:
 
 ```console
-$ Import-Module -Name LibTmux -ErrorAction Stop
+PS> Import-Module -Name LibTmux -ErrorAction Stop
 ```
 
 ### [`New-TmuxServer`][new-tmuxserver]: a handle on a private server

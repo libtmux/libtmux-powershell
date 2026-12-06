@@ -114,6 +114,62 @@ try {
     } finally { $env:PATH = $originalPath }
 
     'PASS bootstrap source guards and Python interpreter selection'
+
+    Invoke-Git @('-C', $wrongCore, 'checkout', '--quiet', '--detach', 'HEAD')
+    $detachedRevision = & git -C $wrongCore rev-parse HEAD
+    $buildScript = Join-Path $checkout 'eng/Build.ps1'
+    Copy-Item -LiteralPath (Join-Path $root 'eng/Build.ps1') -Destination $buildScript
+    & {
+        # Stop at the pack boundary after checking the actual source receipt and arguments.
+        $packReached = 'Detached source reached dotnet pack.'
+        function dotnet {
+            $outputIndex = [Array]::IndexOf($args, '-o')
+            if ($args[0] -cne 'pack' -or $outputIndex -lt 0 -or
+                $args -cnotcontains "-p:RepositoryCommit=$detachedRevision" -or
+                $args -cnotcontains '-p:RepositoryBranch=') {
+                throw 'Packing a detached source passed incorrect repository metadata.'
+            }
+            $receipt = Get-ChildItem -LiteralPath $args[$outputIndex + 1] -Filter 'source-*.json' |
+                Get-Content -Raw | ConvertFrom-Json
+            if ($receipt.revision -cne $detachedRevision -or $receipt.branch -cne '') {
+                throw 'The source receipt did not record the detached revision and empty branch.'
+            }
+            throw $packReached
+        }
+        try { & $buildScript -PackCore -CoreSource $wrongCore }
+        catch {
+            if ($_.Exception.Message -cne $packReached) { throw }
+            return
+        }
+        throw 'The build did not attempt to pack the detached source.'
+    }
+    'PASS detached core source provenance'
+
+    Invoke-Git @('-C', $wrongCore, 'checkout', '--quiet', '-b', 'inventory-test')
+    $badIndex = Join-Path $temporary 'unreadable-index'
+    Set-Content -LiteralPath $badIndex -Value 'bad' -NoNewline
+    $priorIndex = $env:GIT_INDEX_FILE
+    try {
+        $env:GIT_INDEX_FILE = $badIndex
+        & {
+            function dotnet {
+                $outputIndex = [Array]::IndexOf($args, '-o')
+                $receipt = Get-ChildItem -LiteralPath $args[$outputIndex + 1] -Filter 'source-*.json' |
+                    Get-Content -Raw | ConvertFrom-Json
+                throw "Pack ran after source enumeration failed and recorded $($receipt.files.Count) files."
+            }
+            try { & $buildScript -PackCore -CoreSource $wrongCore }
+            catch {
+                if ($_.Exception.Message -cne 'Cannot enumerate dependency source files.') { throw }
+                return
+            }
+            throw 'The build accepted a source whose files could not be enumerated.'
+        }
+    } finally { $env:GIT_INDEX_FILE = $priorIndex }
+    if (Get-ChildItem -LiteralPath (Join-Path $checkout 'build/nuget') -Force) {
+        throw 'Refusing the unreadable source left output in the local package feed.'
+    }
+    'PASS unreadable core source inventory refused before pack'
 } finally {
     Remove-Item -LiteralPath $temporary -Recurse -Force
 }

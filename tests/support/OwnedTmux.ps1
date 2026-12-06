@@ -400,12 +400,16 @@ function Remove-OwnedTmuxFixture {
             if (-not $client.HasExited) { throw 'Owned tmux client remains alive after teardown.' }
         }
     } finally {
-        $Fixture.Closed = $true
-        foreach ($process in @($Fixture.ServerProcess) + $Fixture.ClientProcesses.ToArray() + $Fixture.PaneProcesses.ToArray()) {
-            $process.Dispose()
-        }
-        if (Test-Path -LiteralPath $Fixture.DirectoryPath) {
-            Remove-Item -LiteralPath $Fixture.DirectoryPath -Recurse -Force
+        # Preserve the directory and process handles while cleanup can still be retried.
+        $children = $Fixture.ClientProcesses.ToArray() + $Fixture.PaneProcesses.ToArray()
+        $daemonExited = !$Fixture.ServerStarted -or $Fixture.ServerProcess.HasExited
+        if ($daemonExited -and !$children.Where({ !$_.HasExited }, 'First')) {
+            if (Test-Path -LiteralPath $Fixture.DirectoryPath) {
+                Remove-Item -LiteralPath $Fixture.DirectoryPath -Recurse -Force -ErrorAction Stop
+            }
+            $Fixture.Closed = $true
+            $Fixture.ServerProcess.Dispose()
+            foreach ($process in $children) { $process.Dispose() }
         }
     }
 }
@@ -436,8 +440,16 @@ function Invoke-WithOwnedTmux {
         try {
             Remove-OwnedTmuxFixture $fixture
         } catch {
+            $cleanup = $_.Exception
+            $cleanup.Data['OwnedTmuxFixture'] = $fixture
             if (-not $failure) { throw }
-            $failure.Data['OwnedTmuxCleanupFailure'] = $_.Exception
+            if (-not $failure.Data.Contains('OwnedTmuxFixture')) {
+                $failure.Data['OwnedTmuxFixture'] = $fixture
+            }
+            $prior = $failure.Data['OwnedTmuxCleanupFailure']
+            $failure.Data['OwnedTmuxCleanupFailure'] = if ($prior) {
+                [AggregateException]::new([Exception[]] @($prior, $cleanup))
+            } else { $cleanup }
         }
     }
 }
