@@ -36,8 +36,9 @@ action when one exists.
 ## Markdown
 
 Follow [`libtmux/.github` `WRITING.md`][org-commonmark] for plain CommonMark
-(no GitHub alert markers in repository `.md` files), 80-column prose wrapping,
-and unwrapped GitHub issue and pull request bodies.
+(no GitHub alert markers in repository `.md` files), 80-column repository prose
+wrapping, and unwrapped GitHub release notes, issue, pull request, and comment
+bodies.
 
 ### Code blocks
 
