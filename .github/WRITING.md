@@ -180,6 +180,13 @@ release notes. Report the checks run and distinguish passing, failing, skipped,
 and unverified work. Record caller-visible changes and migration guidance under
 the unreleased changelog section without inventing versions or dates.
 
+A final release entry explains the complete net user-facing delta since the
+previous final release, excluding prereleases (`alpha`, `beta`, `rc`). Fold
+intervening prerelease changes under the final release heading, remove
+superseded prerelease headings, drop prerelease-only churn, and never write a
+promotion stub. See
+[`libtmux/.github` `WRITING.md`](https://github.com/libtmux/.github/blob/main/WRITING.md#changelog-and-release-notes).
+
 Each module keeps its own `CHANGELOG.md` in its `module/` directory, which the
 build copies into the package: `module/LibTmux/CHANGELOG.md` for `LibTmux` and
 `module/LibTmux.Workspace/CHANGELOG.md` for `LibTmux.Workspace`. An entry goes
