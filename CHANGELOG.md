@@ -22,6 +22,9 @@ each changelog.
   running `3.4`, `3.5`, `3.6`, `3.7c`, and `master` on `7.6.10`, and
   consolidating unsupported client and old-daemon refusals into one job each;
   `3.7a` and `3.7b` remain selectable via `scope: custom`. (#134)
+- Run the documentation preview cleanup on `pull_request` when a
+  same-repository pull request closes, so its preview is deleted. GitHub does
+  not start the job on `pull_request_target`. (#128)
 
 ### Packaging
 
