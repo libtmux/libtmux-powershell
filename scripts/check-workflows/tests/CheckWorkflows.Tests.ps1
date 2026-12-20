@@ -11,6 +11,7 @@ $module = Get-Module CheckWorkflows
 $manifest = Read-MatrixManifest (Join-Path $Root 'scripts/plan-matrix/matrix.json')
 $ci = Get-Content -LiteralPath (Join-Path $Root '.github/workflows/ci.yml') -Raw
 $release = Get-Content -LiteralPath (Join-Path $Root '.github/workflows/release.yml') -Raw
+$cleanup = Get-Content -LiteralPath (Join-Path $Root '.github/workflows/docs-preview-cleanup.yml') -Raw
 
 function Assert-That([bool] $Condition, [string] $Message) {
     if (!$Condition) { throw $Message }
@@ -26,13 +27,18 @@ function Assert-Mutation([string] $Text, [string] $Old, [string] $New, [string] 
     $at = $Text.IndexOf($Old, $Start, [StringComparison]::Ordinal)
     Assert-That ($at -ge 0) "The mutation must change the workflow: $Old"
     $changed = $Text.Remove($at, $Old.Length).Insert($at, $New)
-    $problems = if ($Check -ceq 'ci') { @(Test-CiWorkflow $changed $manifest) } else { @(Test-ReleaseWorkflow $changed) }
+    $problems = switch ($Check) {
+        'ci' { @(Test-CiWorkflow $changed $manifest) }
+        'release' { @(Test-ReleaseWorkflow $changed) }
+        'cleanup' { @(Test-CleanupWorkflow $changed) }
+    }
     Assert-That (@($problems | Where-Object { $_.Contains($Expected) }).Count -gt 0) `
         "Mutating '$Old' did not report '$Expected'; got: $($problems -join '; ')"
 }
 
 function Assert-CiMutation($Old, $New, $Expected) { Assert-Mutation $ci $Old $New $Expected }
 function Assert-ReleaseMutation($Old, $New, $Expected) { Assert-Mutation $release $Old $New $Expected 'release' }
+function Assert-CleanupMutation($Old, $New, $Expected) { Assert-Mutation $cleanup $Old $New $Expected 'cleanup' }
 
 # ci.yml follows the plan.
 Assert-Empty (Test-CiWorkflow $ci $manifest) 'ci.yml'
@@ -171,6 +177,12 @@ Assert-Mutation $release '-PackageRoot "${RUNNER_TEMP}/release-packages"' '-Pack
 Assert-ReleaseMutation 'name: Verify the retained validation receipt' "name: Verify the retained validation receipt`n        continue-on-error: true" 'gallery: a failed receipt step must stop the release'
 Assert-ReleaseMutation 'if: inputs.publish' 'if: always()' 'gallery: validate the downloaded packages before publishing'
 Assert-ReleaseMutation '-SourceCommit "${SOURCE_COMMIT}" -ReleaseTag "${RELEASE_TAG}"' '-SourceCommit "${GITHUB_SHA}"' 'gallery: validate the downloaded packages before publishing'
+
+# The preview cleanup runs on a close GitHub starts, for a same-repository pull request only.
+Assert-Empty (Test-CleanupWorkflow $cleanup) 'docs-preview-cleanup.yml'
+Assert-CleanupMutation "  pull_request:`n" "  pull_request_target:`n" 'must run on pull_request closed'
+Assert-CleanupMutation "    types: [closed]`n" "    types: [closed]`n  pull_request_target:`n    types: [closed]`n" 'must run on pull_request closed'
+Assert-CleanupMutation '    if: github.event.pull_request.head.repo.full_name == github.repository' '    if: always()' 'only a same-repository pull request'
 
 # No run line calls apt or apt-get; the shared action does.
 Assert-That (@(Get-RawAptProblem 'ci.yml' $ci).Count -eq 0) 'ci.yml calls apt directly.'

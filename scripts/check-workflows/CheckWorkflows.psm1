@@ -1,4 +1,5 @@
-# Checks workflow plans, release archive selection and shared actions as text.
+# Checks workflow plans, release archive selection, the preview cleanup trigger and
+# shared actions as text.
 # CheckWorkflows.ps1 runs the check without a YAML parser.
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot '../plan-matrix/PlanMatrix.psm1') -Force
@@ -305,6 +306,17 @@ function Test-ReleaseWorkflow([string] $Text) {
     }
 }
 
+# Returns what stops the preview cleanup from starting, or lets a fork's close reach the cleanup role.
+function Test-CleanupWorkflow([string] $Text) {
+    if ($Text -cnotmatch '(?m)^on:\r?\n  pull_request:\r?\n    types: \[closed\]\r?$' -or $Text -cmatch '(?m)^  pull_request_target:') {
+        'the cleanup must run on pull_request closed; GitHub does not start it on pull_request_target'
+    }
+    $cleanup = (Get-WorkflowJobs $Text)['cleanup']
+    if (!$cleanup -or (Get-JobField $cleanup 'if') -cne 'github.event.pull_request.head.repo.full_name == github.repository') {
+        'cleanup: only a same-repository pull request may reach the cleanup role'
+    }
+}
+
 # Lists each `run` script line as an object with its line number, job, step and text.
 function Get-RunLine([string] $Text) {
     $lines = $Text -split "`n"
@@ -395,6 +407,9 @@ function Test-RepositoryWorkflows([string] $Root) {
     foreach ($problem in Test-ReleaseWorkflow (Get-Content -LiteralPath (Join-Path $workflows 'release.yml') -Raw)) {
         $problems.Add("release.yml: $problem")
     }
+    foreach ($problem in Test-CleanupWorkflow (Get-Content -LiteralPath (Join-Path $workflows 'docs-preview-cleanup.yml') -Raw)) {
+        $problems.Add("docs-preview-cleanup.yml: $problem")
+    }
     foreach ($file in Get-ChildItem -LiteralPath $workflows -Filter '*.yml') {
         $text = Get-Content -LiteralPath $file.FullName -Raw
         $path = ".github/workflows/$($file.Name)"
@@ -408,5 +423,5 @@ function Test-RepositoryWorkflows([string] $Root) {
     $problems.ToArray()
 }
 
-Export-ModuleMember -Function Get-WorkflowJobs, Test-CiWorkflow, Test-ReleaseWorkflow, Get-RawAptProblem,
-Get-PythonProblem, Get-UnpinnedActionProblem, Test-RepositoryWorkflows
+Export-ModuleMember -Function Get-WorkflowJobs, Test-CiWorkflow, Test-ReleaseWorkflow, Test-CleanupWorkflow,
+Get-RawAptProblem, Get-PythonProblem, Get-UnpinnedActionProblem, Test-RepositoryWorkflows
