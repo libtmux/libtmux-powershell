@@ -10,7 +10,7 @@ Set-StrictMode -Version Latest
 $env:MSBUILDDISABLENODEREUSE = '1'
 $coreRevision = '43a15f53c12fcde92760f196a5c3c96829a60954'
 $coreSdk = '10.0.404'
-$portSdk = '8.0.425'
+$portSdk = '8.0.428'
 $coreRemote = 'https://github.com/libtmux/libtmux-dotnet.git'
 $portRemote = 'https://github.com/libtmux/libtmux-powershell.git'
 $root = (Resolve-Path -LiteralPath (Split-Path $PSScriptRoot)).Path
