@@ -2,8 +2,9 @@
 
 Deletes the documentation preview of a closed pull request.
 [`docs-preview-cleanup.yml`](../../.github/workflows/docs-preview-cleanup.yml)
-runs it when a pull request closes, on the default branch's copy of the
-scripts, so no pull request content runs with the cleanup role.
+runs it when a same-repository pull request closes, on that pull request's copy
+of the scripts. The boundary is the cleanup role, which can only list and delete
+under `en/powershell/pr-*` and `ja/powershell/pr-*`.
 
 `DocsPreviewCleanup.ps1` has two actions:
 

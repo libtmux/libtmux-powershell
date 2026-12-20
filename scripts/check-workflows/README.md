@@ -23,6 +23,9 @@ It prints each problem and exits 1 when there is one. The rules:
   annotated tag and verifies the retained validation before downloading.
   Both paths download by verified artifact ID and require a matching digest.
   The retained receipt is verified before the publisher reads the archives.
+- `docs-preview-cleanup.yml` runs on `pull_request` closed, which GitHub starts,
+  not on `pull_request_target`, which it does not. Its job runs only for a
+  same-repository pull request, the only kind that publishes a preview.
 - No `run` line calls `apt` or `apt-get`, and no workflow starts Python or sets
   it up. The shared `apt-get` action runs apt, and `ci.yml` builds tmux with
   `libtmux/setup-tmux`, not `autogen.sh`.
