@@ -9,7 +9,10 @@ changelog](https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.m
 
 ## 0.1.2 - Unreleased
 
-No entries for `LibTmux.Workspace`.
+### Bug fixes
+
+- The module bundles `YamlDotNet` 18.1.2, the first version that fixes
+  GHSA-r5w3-c3gf-w53h.
 
 ## 0.1.1 - 2026-12-05
 
