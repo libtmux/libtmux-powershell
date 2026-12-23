@@ -10,7 +10,9 @@ one module is in that module's changelog:
 The modules are released together at one version, so a release has a section in
 each changelog.
 
-## 0.1.2 - Unreleased
+## 0.1.3 - Unreleased
+
+## 0.1.2 - 2026-12-23
 
 ### Development
 
