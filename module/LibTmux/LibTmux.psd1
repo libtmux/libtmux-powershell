@@ -1,6 +1,6 @@
 @{
     RootModule = 'LibTmux.psm1'
-    ModuleVersion = '0.1.1'
+    ModuleVersion = '0.1.2'
     GUID = '769d8b5e-807e-43c7-9c89-d6c9c6e32fbf'
     Author = 'libtmux contributors'
     Description = 'Native PowerShell automation over the LibTmux .NET core.'
