@@ -365,7 +365,7 @@ windows:
         $pendingText = (Invoke-OwnedTmux $fixture -Arguments @('capture-pane', '-p', '-J', '-t', $livePane.Id.ToString())).StdOut
         Assert-WorkspaceCorpus ($pendingText.Contains($marker) -and
             ![IO.File]::Exists($received)) 'Enter=false executed a command instead of leaving literal text pending'
-        $null = $livePane.EnterAsync().GetAwaiter().GetResult()
+        $null = $livePane.SendEnterAsync().GetAwaiter().GetResult()
         Assert-WorkspaceCorpus ($waiter.WaitAsync([TimeSpan]::FromSeconds(1)).GetAwaiter().GetResult() -and
             [IO.File]::ReadAllText($received) -ceq $marker) 'explicit Enter did not execute the pending command'
     } finally {

@@ -41,11 +41,10 @@ Requires tmux 3.3a or newer. Optional features that a tmux release
 mishandles are refused before the requested operation is sent.
 
 Rename sessions and windows, or stop the server with Stop-TmuxServer.
-On tmux 3.3a, use a different socket for an immediate restart.
 To select a named socket, use LIBTMUX_SOCKET in place of LIBTMUX_SOCKET_NAME.
 Without an override, tmux selects the server.
 
-Built on libtmux for .NET 0.1.2.
+Built on libtmux for .NET 0.4.4.
 The API is not settled: pin an exact version.
 https://github.com/libtmux/libtmux-dotnet
 

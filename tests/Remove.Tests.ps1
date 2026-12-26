@@ -233,7 +233,7 @@ exec $quotedTmux "`$@"
         param($other)
         $output = @($server | LibTmux\Stop-TmuxServer -Confirm:$false)
         Assert-True ($output.Count -eq 0) 'Stop-TmuxServer emitted a success object.'
-        Assert-True ($stopped.ServerProcess.WaitForExit(1000)) 'Stop-TmuxServer left its daemon running.'
+        Assert-True ($stopped.ServerProcess.HasExited) 'Stop-TmuxServer returned before its daemon exited.'
         $answer = Invoke-OwnedTmux $stopped -Arguments @('-N', 'list-sessions') -AllowFailure -CancellationToken ([Threading.CancellationToken]::None)
         Assert-True ($answer.ExitCode -ne 0) 'Stop-TmuxServer left a daemon answering on its socket.'
         $survivors = (Invoke-OwnedTmux $other -Arguments @('list-sessions', '-F', '#{session_name}')).StdOut.Trim()

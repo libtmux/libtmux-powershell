@@ -12,6 +12,12 @@ each changelog.
 
 ## 0.1.3 - Unreleased
 
+### Packaging
+
+- Both modules bundle libtmux for .NET 0.4.4. Later releases need .NET 10,
+  which PowerShell 7.4 cannot load. The source-review build starts from the
+  same release.
+
 ## 0.1.2 - 2026-12-23
 
 ### Development

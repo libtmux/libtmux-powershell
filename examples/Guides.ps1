@@ -103,7 +103,7 @@ $captured.Windows |
     } }
     'readme.plan' = @{ Requires = @(); Code = {
 $query = New-TmuxQuery -Target Window -Criteria ([ordered]@{
-    IsActive = $true
+    Active = $true
     Name = 'editor'
 })
 $plan = $query | Get-TmuxQueryPlan -DaemonVersion '3.6'

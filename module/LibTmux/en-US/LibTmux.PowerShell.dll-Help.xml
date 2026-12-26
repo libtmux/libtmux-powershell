@@ -8673,7 +8673,7 @@ cardinality on an input stream that never completes.</maml:para>
 $snapshot = LibTmux\New-TmuxServer -SocketPath $SocketPath |
     LibTmux\Get-TmuxSnapshot
 $snapshot.Windows |
-    LibTmux\Select-TmuxWindow -Criteria @{ IsActive = $true }
+    LibTmux\Select-TmuxWindow -Criteria @{ Active = $true }
 ```</maml:para>
         </maml:introduction>
         <dev:code />
@@ -10836,7 +10836,7 @@ requested dimensions.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>Height</maml:name>
         <maml:description>
-          <maml:para>Positive height in cells or as a percentage.</maml:para>
+          <maml:para>Positive height in cells or as a percentage from 1% to 100%.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         <dev:type>
@@ -10874,8 +10874,8 @@ requested dimensions.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>Width</maml:name>
         <maml:description>
-          <maml:para>Positive width in cells or as a percentage such as 50%. At least one of Width or
-Height is required in the Size parameter set.</maml:para>
+          <maml:para>Positive width in cells or as a percentage from 1% to 100%. At least one of
+Width or Height is required in the Size parameter set.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         <dev:type>
@@ -11654,7 +11654,8 @@ LibTmux\New-TmuxServer -SocketPath $SocketPath |
       <maml:para>Stop the tmux server that the supplied native LibTmux.Server handle names, with
 the tmux kill-server command. Every session, window and pane on that server is
 destroyed and its daemon exits. Use it to end a private server you started, such
-as one named by New-TmuxServer on a socket of its own.
+as one named by New-TmuxServer on a socket of its own. The cmdlet waits up to
+five seconds for the daemon to exit, so the socket is free when it returns.
 
 A server that is already gone is the requested outcome, so an absent daemon
 succeeds and nothing is stopped. This high-impact operation requests
