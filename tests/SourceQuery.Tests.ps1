@@ -123,7 +123,7 @@ exec $quotedTmux "`$@"
     Assert-SourceQuery ($empty.Count -eq 1 -and $empty[0] -is [LibTmux.Query.QueryResult[LibTmux.Pane]] -and
         $empty[0].Count -eq 0 -and $empty[0].Snapshot.Panes.Count -eq 7) 'AsResult erased the empty observation'
 
-    $graph = New-TmuxQuery -Target Pane -Criteria @{ Window = @{ Is = @{ IsActive = $true; Session = @{ Is = @{ Name = 'fixture' } } } } }
+    $graph = New-TmuxQuery -Target Pane -Criteria @{ Window = @{ Is = @{ Active = $true; Session = @{ Is = @{ Name = 'fixture' } } } } }
     $graphPlan = $graph | Get-TmuxQueryPlan -DaemonVersion $version
     Assert-SourceQuery ($null -eq $graphPlan.PushedPredicate -and $null -ne $graphPlan.ResidualPredicate -and
         $graphPlan.FallbackReasons.Count -gt 0) 'graph fallback was not visible in the native plan'
@@ -150,10 +150,10 @@ exec $quotedTmux "`$@"
     }
 
     $linkedAtFive = @($captured.Windows | Where-Object { $_.Index -eq 5 -and $_.Id.ToString() -ceq '@0' })
-    $expectedActive = @($captured.Windows | Where-Object { $_.Index -eq 5 -and $_.IsActive })
+    $expectedActive = @($captured.Windows | Where-Object { $_.Index -eq 5 -and $_.Active })
     Assert-SourceQuery ($linkedAtFive.Count -eq 2 -and $expectedActive.Count -eq 1 -and
         $expectedActive[0].Session.Name -ceq 'fixture') 'linked-window active placement fixture is ambiguous'
-    $placementQuery = New-TmuxQuery -Target Window -Criteria ([ordered] @{ IsActive = $true; Index = 5 })
+    $placementQuery = New-TmuxQuery -Target Window -Criteria ([ordered] @{ Active = $true; Index = 5 })
     $placementQuery = New-TmuxQuery -Json ($placementQuery | ConvertTo-TmuxQueryJson)
     $placementPlan = $placementQuery | Get-TmuxQueryPlan -DaemonVersion $version
     $selectedActive = @($captured.Windows | Select-TmuxWindow -Query $placementQuery)
@@ -162,7 +162,7 @@ exec $quotedTmux "`$@"
         (Get-SourceIdentity $selectedActive) -ceq (Get-SourceIdentity $expectedActive)) 'schema-v2 placement criteria lost active/index context'
     foreach ($mode in @('Never', 'Auto')) {
         $placementResult = $server | Invoke-TmuxQuery -Query $placementQuery -Pushdown $mode -AsResult
-        $freshExpected = @($placementResult.Snapshot.Windows | Where-Object { $_.Index -eq 5 -and $_.IsActive })
+        $freshExpected = @($placementResult.Snapshot.Windows | Where-Object { $_.Index -eq 5 -and $_.Active })
         Assert-SourceQuery ($placementResult.Count -eq 1 -and $placementResult.Snapshot.Windows.Count -eq 4 -and
             (Get-SourceIdentity $placementResult) -ceq (Get-SourceIdentity $expectedActive) -and
             (Get-SourceIdentity $placementResult) -ceq (Get-SourceIdentity $freshExpected) -and

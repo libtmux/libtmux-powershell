@@ -32,7 +32,8 @@ None.
 Stop the tmux server that the supplied native LibTmux.Server handle names, with
 the tmux kill-server command. Every session, window and pane on that server is
 destroyed and its daemon exits. Use it to end a private server you started, such
-as one named by New-TmuxServer on a socket of its own.
+as one named by New-TmuxServer on a socket of its own. The cmdlet waits up to
+five seconds for the daemon to exit, so the socket is free when it returns.
 
 A server that is already gone is the requested outcome, so an absent daemon
 succeeds and nothing is stopped. This high-impact operation requests
