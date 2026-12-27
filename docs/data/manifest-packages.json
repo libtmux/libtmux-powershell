@@ -1,0 +1,21 @@
+{
+  "repo": "libtmux/libtmux-powershell",
+  "revision": "495ac0d49c26cb313477fcf2e473bf4df28c2866",
+  "distributions": [
+    {
+      "name": "LibTmux",
+      "version": "0.1.2",
+      "manifest": "module/LibTmux/LibTmux.psd1",
+      "repo": "libtmux/libtmux-powershell",
+      "revision": "495ac0d49c26cb313477fcf2e473bf4df28c2866"
+    },
+    {
+      "name": "LibTmux.Workspace",
+      "version": "0.1.2",
+      "manifest": "module/LibTmux.Workspace/LibTmux.Workspace.psd1",
+      "repo": "libtmux/libtmux-powershell",
+      "revision": "495ac0d49c26cb313477fcf2e473bf4df28c2866"
+    }
+  ],
+  "units": []
+}

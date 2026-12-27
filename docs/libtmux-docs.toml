@@ -1,0 +1,111 @@
+schema = 1
+
+[ports.powershell]
+projectName = "libtmux-powershell"
+logoLanguage = "powershell"
+shortName = "PowerShell"
+name = "PowerShell"
+language = "PowerShell"
+packageName = "LibTmux"
+repo = "libtmux/libtmux-powershell"
+apiDependencies = [ "csharp" ]
+checkout = "~/work/libtmux/libtmux-powershell"
+worktree = "~/work/libtmux/libtmux-powershell-docs-site"
+tagGrammar = "semver"
+renderer = "astro"
+generator = "PowerShell command metadata, manifests, PlatyPS and C# source"
+installNote = "Import LibTmux after installation. LibTmux.Workspace is a separate module; the .NET MCP tool does not import either module."
+
+[ports.powershell.docsDispatch]
+workflow = "docs.yml"
+
+[[ports.powershell.apiDependencyNavigation]]
+port = "csharp"
+label = ".NET"
+package = "LibTmux"
+version = "0.1.2"
+revision = "43a15f53c12fcde92760f196a5c3c96829a60954"
+
+[ports.powershell.apiDependencyNavigation.declaration]
+path = "Directory.Packages.props"
+sha256 = "9049dd087b1276f182f32a32bef85ce80d4e87daede93893557fb02893b17cd7"
+
+[ports.powershell.apiDependencyNavigation.sections]
+server = [ "LibTmux.Server" ]
+session = [ "LibTmux.Session" ]
+window = [ "LibTmux.Window" ]
+pane = [ "LibTmux.Pane" ]
+client = [ "LibTmux.Client", "LibTmux.ClientAttachment" ]
+snapshots = [ "LibTmux.CapturedRelation", "LibTmux.CapturedValue", "LibTmux.SnapshotDepth" ]
+queries = [ "LibTmux.Query.QueryDocument", "LibTmux.Query.QueryPlan", "LibTmux.Query.QueryResult", "LibTmux.Query.QueryTarget", "LibTmux.Query.QueryPushdown" ]
+queries-fields = [ "LibTmux.Query.QueryFieldDescriptor" ]
+
+[ports.powershell.source]
+path = "src/LibTmux.PowerShell"
+ref = "master"
+
+[ports.powershell.productAvailability]
+mcp = "excluded"
+
+[ports.powershell.productDescriptions]
+workspace = "Read, validate, plan and load workspace files with the LibTmux.Workspace cmdlets."
+
+[[ports.powershell.packages]]
+id = "workspace"
+name = "LibTmux.Workspace"
+registry = "https://www.powershellgallery.com/packages/LibTmux.Workspace"
+
+[ports.powershell.packages.source]
+path = "src/LibTmux.Workspace.PowerShell"
+ref = "master"
+
+[[ports.powershell.packages.installs]]
+label = "PowerShellGet"
+target = "PowerShell"
+lang = "powershell"
+code = "Install-Module -Name LibTmux.Workspace"
+note = "Installs the matching LibTmux core dependency. Run PowerShell and tmux on the same Unix host."
+
+[[ports.powershell.packages.installs]]
+label = "PSResourceGet"
+target = "PowerShell"
+lang = "powershell"
+code = "Install-PSResource -Name LibTmux.Workspace"
+note = "Installs the matching LibTmux core dependency. Run PowerShell and tmux on the same Unix host."
+
+[[ports.powershell.installs]]
+label = "PowerShellGet"
+target = "PowerShell"
+lang = "powershell"
+code = "Install-Module -Name LibTmux"
+note = "Requires PowerShell 7.4 or later and tmux on the same Unix host."
+
+[[ports.powershell.installs]]
+label = "PSResourceGet"
+target = "PowerShell"
+lang = "powershell"
+code = "Install-PSResource -Name LibTmux"
+note = "Requires PowerShell 7.4 or later and tmux on the same Unix host."
+
+[ports.powershell.registry]
+name = "PowerShell Gallery"
+url = "https://www.powershellgallery.com/packages/LibTmux"
+icon = "powershell"
+
+[ports.powershell.initProject]
+code = "Create a PowerShell script in this directory; no project manifest is required."
+lang = "text"
+
+[ports.powershell.installForms.release]
+code = "Install-Module -Name LibTmux"
+lang = "powershell"
+
+[ports.powershell.installForms.prerelease]
+code = "Install-Module -Name LibTmux -RequiredVersion {version} -AllowPrerelease"
+lang = "powershell"
+
+[ports.powershell.installForms.git]
+code = '''
+git clone --branch {tag} --depth 1 https://github.com/libtmux/libtmux-powershell.git
+pwsh -NoProfile -File libtmux-powershell/eng/Build.ps1 -Restore'''
+lang = "console"

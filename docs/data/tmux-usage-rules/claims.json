@@ -1,0 +1,224 @@
+[
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxPane",
+    "command": "list-panes",
+    "scope": "server",
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.Server.CaptureSnapshotAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxPaneCommand.cs",
+        "has": [
+          "Server!.CaptureSnapshotAsync(SnapshotDepth.Panes"
+        ],
+        "in": "LibTmux\\Get-TmuxPane"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Set-TmuxEnvironment",
+    "command": "set-environment",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxEnvironment.SetAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxEnvironmentCommand.cs",
+        "has": [
+          "TmuxOwner.Environment(owner)"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxEnvironmentCommand.cs",
+        "has": [
+          "ExecuteOperation(token => environment.SetAsync(Name, Value,"
+        ],
+        "in": "LibTmux\\Set-TmuxEnvironment"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Set-TmuxHook",
+    "command": "set-hook",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxHooks.SetAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxHookCommand.cs",
+        "has": [
+          "TmuxOwner.Hooks(owner)"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxHookCommand.cs",
+        "has": [
+          "ExecuteOperation(token => hooks.SetAsync(request, token),"
+        ],
+        "in": "LibTmux\\Set-TmuxHook"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Set-TmuxOption",
+    "command": "set-option",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxOptions.SetAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxOptionCommand.cs",
+        "has": [
+          "TmuxOwner.Options(owner)"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SetTmuxOptionCommand.cs",
+        "has": [
+          "ExecuteOperation(token => options.SetAsync(request, token),"
+        ],
+        "in": "LibTmux\\Set-TmuxOption"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Send-TmuxKey",
+    "command": "send-keys",
+    "scope": null,
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/SendTmuxKeyCommand.cs",
+        "has": [
+          "new SendKeysRequest"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SendTmuxKeyCommand.cs",
+        "has": [
+          "request.ToCommand(Pane)"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SendTmuxKeyCommand.cs",
+        "has": [
+          "server.Chain()"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SendTmuxKeyCommand.cs",
+        "has": [
+          ".ExecuteAsync(token)"
+        ],
+        "in": "LibTmux\\Send-TmuxKey"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxClientAttachment",
+    "command": "list-clients",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.Client.ResolveAttachmentAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxClientAttachmentCommand.cs",
+        "has": [
+          "Client.ResolveAttachmentAsync("
+        ],
+        "in": "LibTmux\\Get-TmuxClientAttachment"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxSession",
+    "command": "list-sessions",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.Server.CaptureSnapshotAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxSessionCommand.cs",
+        "has": [
+          "Server.CaptureSnapshotAsync(SnapshotDepth.Sessions"
+        ],
+        "in": "LibTmux\\Get-TmuxSession"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxEnvironment",
+    "command": "show-environment",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxEnvironment.GetAllAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxEnvironmentCommand.cs",
+        "has": [
+          "environment.GetAllAsync("
+        ],
+        "in": "LibTmux\\Get-TmuxEnvironment"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxHook",
+    "command": "show-hooks",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxHooks.GetAllAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxHookCommand.cs",
+        "has": [
+          "hooks.GetAllAsync("
+        ],
+        "in": "LibTmux\\Get-TmuxHook"
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "symbol": "LibTmux\\Get-TmuxOption",
+    "command": "show-options",
+    "scope": null,
+    "via": {
+      "port": "csharp",
+      "symbol": "LibTmux.TmuxOptions.GetAllAsync"
+    },
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxOptionCommand.cs",
+        "has": [
+          "options.GetAllAsync("
+        ],
+        "in": "LibTmux\\Get-TmuxOption"
+      }
+    ]
+  }
+]

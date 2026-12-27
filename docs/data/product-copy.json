@@ -1,0 +1,47 @@
+{
+  "workspace": {
+    "repo": "libtmux/libtmux-powershell",
+    "revision": "495ac0d49c26cb313477fcf2e473bf4df28c2866",
+    "verbs": [
+      "load",
+      "convert"
+    ],
+    "formats": [
+      "YAML",
+      "JSON"
+    ],
+    "checks": [
+      {
+        "path": "module/LibTmux.Workspace/LibTmux.Workspace.psd1",
+        "find": [
+          {
+            "text": "Invoke-TmuxWorkspace",
+            "line": 14
+          },
+          {
+            "text": "ConvertTo-TmuxWorkspaceYaml",
+            "line": 15
+          },
+          {
+            "text": "ConvertTo-TmuxWorkspaceJson",
+            "line": 15
+          }
+        ],
+        "absent": [
+          "freeze",
+          "Freeze"
+        ]
+      },
+      {
+        "path": "docs/reference/LibTmux.Workspace/Import-TmuxWorkspace.md",
+        "find": [
+          {
+            "text": "supplied YAML/JSON text",
+            "line": 44
+          }
+        ],
+        "absent": []
+      }
+    ]
+  }
+}
