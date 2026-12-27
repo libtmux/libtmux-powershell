@@ -12,7 +12,7 @@
 # LibTmux
 
 [![LibTmux](https://img.shields.io/powershellgallery/v/LibTmux?label=LibTmux)](https://www.powershellgallery.com/packages/LibTmux)
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/powershell/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/powershell/)
 
 The core module of
 [libtmux for PowerShell](https://github.com/libtmux/libtmux-powershell#readme).
@@ -22,7 +22,7 @@ and [panes][pane], send input and capture output as native objects.
 </div>
 
 Reference: [every cmdlet][module],
-[getting started](https://libtmux.org/en/powershell/latest/guides/getting-started/),
+[getting started](https://libtmux.org/powershell/guides/getting-started/),
 [PowerShell Gallery](https://www.powershellgallery.com/packages/LibTmux).
 
 **Contents** — [Quick start](#quick-start) · [Find a cmdlet](#find-a-cmdlet) ·
@@ -128,24 +128,24 @@ builds sessions from YAML or JSON.
 
 [changelog]: https://github.com/libtmux/libtmux-powershell/blob/master/module/LibTmux/CHANGELOG.md
 [changelog-main]: https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.md
-[module]: https://libtmux.org/en/powershell/latest/reference/
-[guide-read]: https://libtmux.org/en/powershell/latest/guides/read/
-[guide-input]: https://libtmux.org/en/powershell/latest/guides/input/
-[guide-compatibility]: https://libtmux.org/en/powershell/latest/guides/compatibility/
-[new-tmuxserver]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxserver/
-[invoke-tmuxpanecommand]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxpanecommand/
-[remove-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-remove-tmuxsession/
-[get-tmuxsnapshot]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxsnapshot/
-[select-tmuxpane]: https://libtmux.org/en/powershell/latest/reference/libtmux-select-tmuxpane/
-[new-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxsession/
-[new-tmuxwindow]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxwindow/
-[split-tmuxpane]: https://libtmux.org/en/powershell/latest/reference/libtmux-split-tmuxpane/
-[send-tmuxtext]: https://libtmux.org/en/powershell/latest/reference/libtmux-send-tmuxtext/
-[get-tmuxpanecontent]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxpanecontent/
-[wait-tmuxpanetext]: https://libtmux.org/en/powershell/latest/reference/libtmux-wait-tmuxpanetext/
-[connect-tmuxcontrol]: https://libtmux.org/en/powershell/latest/reference/libtmux-connect-tmuxcontrol/
-[watch-tmuxevent]: https://libtmux.org/en/powershell/latest/reference/libtmux-watch-tmuxevent/
-[session]: https://libtmux.org/en/csharp/latest/reference/libtmux-session/
-[window]: https://libtmux.org/en/csharp/latest/reference/libtmux-window/
-[pane]: https://libtmux.org/en/csharp/latest/reference/libtmux-pane/
-[panerunresult]: https://libtmux.org/en/csharp/latest/reference/libtmux-panerunresult/
+[module]: https://libtmux.org/powershell/reference/
+[guide-read]: https://libtmux.org/powershell/guides/read/
+[guide-input]: https://libtmux.org/powershell/guides/input/
+[guide-compatibility]: https://libtmux.org/powershell/guides/compatibility/
+[new-tmuxserver]: https://libtmux.org/powershell/reference/libtmux-new-tmuxserver/
+[invoke-tmuxpanecommand]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxpanecommand/
+[remove-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-remove-tmuxsession/
+[get-tmuxsnapshot]: https://libtmux.org/powershell/reference/libtmux-get-tmuxsnapshot/
+[select-tmuxpane]: https://libtmux.org/powershell/reference/libtmux-select-tmuxpane/
+[new-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-new-tmuxsession/
+[new-tmuxwindow]: https://libtmux.org/powershell/reference/libtmux-new-tmuxwindow/
+[split-tmuxpane]: https://libtmux.org/powershell/reference/libtmux-split-tmuxpane/
+[send-tmuxtext]: https://libtmux.org/powershell/reference/libtmux-send-tmuxtext/
+[get-tmuxpanecontent]: https://libtmux.org/powershell/reference/libtmux-get-tmuxpanecontent/
+[wait-tmuxpanetext]: https://libtmux.org/powershell/reference/libtmux-wait-tmuxpanetext/
+[connect-tmuxcontrol]: https://libtmux.org/powershell/reference/libtmux-connect-tmuxcontrol/
+[watch-tmuxevent]: https://libtmux.org/powershell/reference/libtmux-watch-tmuxevent/
+[session]: https://libtmux.org/csharp/reference/libtmux-session/
+[window]: https://libtmux.org/csharp/reference/libtmux-window/
+[pane]: https://libtmux.org/csharp/reference/libtmux-pane/
+[panerunresult]: https://libtmux.org/csharp/reference/libtmux-panerunresult/

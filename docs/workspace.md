@@ -605,18 +605,18 @@ policy parameters, see
 [Get-TmuxWorkspacePlan](reference/LibTmux.Workspace/Get-TmuxWorkspacePlan.md) and
 [Invoke-TmuxWorkspace](reference/LibTmux.Workspace/Invoke-TmuxWorkspace.md).
 
-[workspaceserverstartup-createorjoin]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceserverstartup-createorjoin/
-[workspaceserverstartup-requireexisting]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceserverstartup-requireexisting/
-[workspaceaction-request]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceaction-request/
-[workspaceplan-compensationactions]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceplan-compensationactions/
-[workspaceactionkind-captureresult]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceactionkind-captureresult/
-[workspaceresult-session]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceresult-session/
-[workspaceexistingsession-reuse]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceexistingsession-reuse/
-[workspaceexistingsession-append]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceexistingsession-append/
-[workspaceexistingsession-replace]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceexistingsession-replace/
+[workspaceserverstartup-createorjoin]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceserverstartup-createorjoin/
+[workspaceserverstartup-requireexisting]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceserverstartup-requireexisting/
+[workspaceaction-request]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceaction-request/
+[workspaceplan-compensationactions]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceplan-compensationactions/
+[workspaceactionkind-captureresult]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceactionkind-captureresult/
+[workspaceresult-session]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceresult-session/
+[workspaceexistingsession-reuse]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceexistingsession-reuse/
+[workspaceexistingsession-append]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceexistingsession-append/
+[workspaceexistingsession-replace]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceexistingsession-replace/
 [invoketmuxworkspacecommand]: ../src/LibTmux.Workspace.PowerShell/InvokeTmuxWorkspaceCommand.cs
-[workspacebuildexception]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacebuildexception/
+[workspacebuildexception]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacebuildexception/
 [system-management-automation-errorrecord-exception]: https://learn.microsoft.com/en-us/dotnet/api/system.management.automation.errorrecord.exception?view=powershellsdk-7.4.0
-[workspacebuildexception-journal]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacebuildexception-journal/
-[workspacebuildexception-compensationjournal]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacebuildexception-compensationjournal/
-[server-sessions]: https://libtmux.org/en/csharp/latest/reference/libtmux-server-sessions/
+[workspacebuildexception-journal]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacebuildexception-journal/
+[workspacebuildexception-compensationjournal]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacebuildexception-compensationjournal/
+[server-sessions]: https://libtmux.org/csharp/reference/libtmux-server-sessions/

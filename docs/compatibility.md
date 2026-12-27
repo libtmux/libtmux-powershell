@@ -34,7 +34,7 @@ Development builds and release candidates rank below the release they name:
 dated release, such as `master`, is refused.
 
 tmux release candidates are not supported: a feature can require one only
-until its release ships. See [Release candidates](https://libtmux.org/en/tmux/guides/tmux-support/#release-candidates).
+until its release ships. See [Release candidates](https://libtmux.org/tmux/guides/tmux-support/#release-candidates).
 
 `Get-TmuxPane` exposes tmux's native exit status as `DeadStatus`. On unpatched
 tmux builds before 3.6 linked with `libutempter`, the status can stay empty and
@@ -66,7 +66,7 @@ and its [evidence](#evidence).
 | Literal `refresh-client -l` | 3.6a | Refused by the raw-command cmdlets. | [`clipboard-query`](#evidence) |
 | Literal `select-layout` with a layout string | 3.4 for a layout without a checksum | Refused by the raw-command cmdlets. Use a preset name or a layout read from tmux. | [`layout-without-checksum`](#evidence) |
 | `main-horizontal-mirrored` and `main-vertical-mirrored` layouts | 3.5 | Refused by `Set-TmuxLayout`, `Get-TmuxWorkspacePlan` and the raw-command cmdlets. Use another preset. | [`layout-mirrored-main`](#evidence) |
-| JSON layouts as reported by tmux | 3.8 | Refused by `Set-TmuxLayout`, `Get-TmuxWorkspacePlan` and the raw-command cmdlets. Use a checksummed layout from [`$window.Layout`](https://libtmux.org/en/csharp/latest/reference/libtmux-window-layout/). | [`layout-json`](#evidence) |
+| JSON layouts as reported by tmux | 3.8 | Refused by `Set-TmuxLayout`, `Get-TmuxWorkspacePlan` and the raw-command cmdlets. Use a checksummed layout from [`$window.Layout`](https://libtmux.org/csharp/reference/libtmux-window-layout/). | [`layout-json`](#evidence) |
 
 The raw-command cmdlets are `Invoke-TmuxCommand`, `Invoke-TmuxChain` and
 `Invoke-TmuxControlCommand`. `Wait-TmuxPaneText` needs no refusal: it attaches

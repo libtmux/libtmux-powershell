@@ -64,8 +64,8 @@ core exception. `-ErrorAction Continue` lets later owners run, and
 [`Stop`][erroraction-stop] ends the pipeline. Cancellation cannot undo a command
 already sent.
 
-[tmuxhook-name]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxhook-name/
-[tmuxhook-values]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxhook-values/
-[tmuxhookentry-index]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxhookentry-index/
-[tmuxhookentry-command]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxhookentry-command/
+[tmuxhook-name]: https://libtmux.org/csharp/reference/libtmux-tmuxhook-name/
+[tmuxhook-values]: https://libtmux.org/csharp/reference/libtmux-tmuxhook-values/
+[tmuxhookentry-index]: https://libtmux.org/csharp/reference/libtmux-tmuxhookentry-index/
+[tmuxhookentry-command]: https://libtmux.org/csharp/reference/libtmux-tmuxhookentry-command/
 [erroraction-stop]: https://learn.microsoft.com/en-us/dotnet/api/system.management.automation.actionpreference#system-management-automation-actionpreference-stop

@@ -22,4 +22,4 @@ pane contents, secrets and private socket paths out of a public report. The
 [contributor guide](../.github/CONTRIBUTING.md#testing-tmux-behavior) shows how
 to run integration checks on owned sockets without touching your default server.
 
-[workspacebuildexception]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacebuildexception/
+[workspacebuildexception]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacebuildexception/

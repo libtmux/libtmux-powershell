@@ -122,17 +122,17 @@ exception and its dispatch metadata when it has them. Cancelling the pipeline
 cancels the pending core operation, and borrowed server handles do not own the
 daemon's lifetime.
 
-[snapshotdepth-sessions]: https://libtmux.org/en/csharp/latest/reference/libtmux-snapshotdepth-sessions/
-[snapshotdepth-windows]: https://libtmux.org/en/csharp/latest/reference/libtmux-snapshotdepth-windows/
-[snapshotmetadata-elapsed]: https://libtmux.org/en/csharp/latest/reference/libtmux-snapshotmetadata-elapsed/
-[capturedvalue-iscaptured]: https://libtmux.org/en/csharp/latest/reference/libtmux-capturedvalue-iscaptured/
-[capturedvalue-value]: https://libtmux.org/en/csharp/latest/reference/libtmux-capturedvalue-value/
+[snapshotdepth-sessions]: https://libtmux.org/csharp/reference/libtmux-snapshotdepth-sessions/
+[snapshotdepth-windows]: https://libtmux.org/csharp/reference/libtmux-snapshotdepth-windows/
+[snapshotmetadata-elapsed]: https://libtmux.org/csharp/reference/libtmux-snapshotmetadata-elapsed/
+[capturedvalue-iscaptured]: https://libtmux.org/csharp/reference/libtmux-capturedvalue-iscaptured/
+[capturedvalue-value]: https://libtmux.org/csharp/reference/libtmux-capturedvalue-value/
 [connecttmuxservercommand]: ../src/LibTmux.PowerShell/ConnectTmuxServerCommand.cs
 [gettmuxsnapshotcommand]: ../src/LibTmux.PowerShell/GetTmuxSnapshotCommand.cs
 [gettmuxsessioncommand]: ../src/LibTmux.PowerShell/GetTmuxSessionCommand.cs
 [gettmuxwindowcommand]: ../src/LibTmux.PowerShell/GetTmuxWindowCommand.cs
 [gettmuxpanecommand]: ../src/LibTmux.PowerShell/GetTmuxPaneCommand.cs
 
-[snapshotdepth-server]: https://libtmux.org/en/csharp/latest/reference/libtmux-snapshotdepth-server/
-[session-activepane]: https://libtmux.org/en/csharp/latest/reference/libtmux-session-activepane/
-[window-activepane]: https://libtmux.org/en/csharp/latest/reference/libtmux-window-activepane/
+[snapshotdepth-server]: https://libtmux.org/csharp/reference/libtmux-snapshotdepth-server/
+[session-activepane]: https://libtmux.org/csharp/reference/libtmux-session-activepane/
+[window-activepane]: https://libtmux.org/csharp/reference/libtmux-window-activepane/

@@ -58,4 +58,4 @@ direction. A stale or missing target writes a per-target error, and
 `-ErrorAction Stop` ends the pipeline. Cancellation does not roll back a change
 already sent.
 
-[window-layout]: https://libtmux.org/en/csharp/latest/reference/libtmux-window-layout/
+[window-layout]: https://libtmux.org/csharp/reference/libtmux-window-layout/

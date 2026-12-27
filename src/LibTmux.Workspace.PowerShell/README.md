@@ -12,7 +12,7 @@
 # LibTmux.Workspace
 
 [![LibTmux.Workspace](https://img.shields.io/powershellgallery/v/LibTmux.Workspace?label=LibTmux.Workspace)](https://www.powershellgallery.com/packages/LibTmux.Workspace)
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/powershell/latest/workspace/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/powershell/workspace/)
 
 The workspace module of
 [libtmux for PowerShell](https://github.com/libtmux/libtmux-powershell#readme).
@@ -23,7 +23,7 @@ core module, and installing it installs that too.
 </div>
 
 Reference: [every cmdlet][module],
-[workspace guide](https://libtmux.org/en/powershell/latest/workspace/source-guide/),
+[workspace guide](https://libtmux.org/powershell/workspace/source-guide/),
 [PowerShell Gallery](https://www.powershellgallery.com/packages/LibTmux.Workspace).
 
 **Contents** — [Quick start](#quick-start) · [Commands](#commands) ·
@@ -158,14 +158,14 @@ More: [startup, host effects and failures](https://github.com/libtmux/libtmux-po
 
 [changelog]: https://github.com/libtmux/libtmux-powershell/blob/master/module/LibTmux.Workspace/CHANGELOG.md
 [changelog-main]: https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.md
-[module]: https://libtmux.org/en/powershell/latest/workspace/reference/
-[new-tmuxserver]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxserver/
-[get-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-get-tmuxworkspace/
-[import-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-import-tmuxworkspace/
-[resolve-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-resolve-tmuxworkspace/
-[test-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-test-tmuxworkspace/
-[get-tmuxworkspaceplan]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-get-tmuxworkspaceplan/
-[invoke-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-invoke-tmuxworkspace/
-[convertto-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-convertto-tmuxworkspace/
-[workspacefile]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacefile/
-[workspaceresult]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceresult/
+[module]: https://libtmux.org/powershell/workspace/reference/
+[new-tmuxserver]: https://libtmux.org/powershell/reference/libtmux-new-tmuxserver/
+[get-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-get-tmuxworkspace/
+[import-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-import-tmuxworkspace/
+[resolve-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-resolve-tmuxworkspace/
+[test-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-test-tmuxworkspace/
+[get-tmuxworkspaceplan]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-get-tmuxworkspaceplan/
+[invoke-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-invoke-tmuxworkspace/
+[convertto-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-convertto-tmuxworkspace/
+[workspacefile]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacefile/
+[workspaceresult]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceresult/
