@@ -43,6 +43,6 @@ The result is a `ClientAttachment`.
 These commands only inspect clients. To detach, lock or suspend one, send a raw
 tmux command. Closing a client does not remove its session or daemon.
 
-[client-name]: https://libtmux.org/en/csharp/latest/reference/libtmux-client-name/
-[client-tty]: https://libtmux.org/en/csharp/latest/reference/libtmux-client-tty/
-[client-generation]: https://libtmux.org/en/csharp/latest/reference/libtmux-client-generation/
+[client-name]: https://libtmux.org/csharp/reference/libtmux-client-name/
+[client-tty]: https://libtmux.org/csharp/reference/libtmux-client-tty/
+[client-generation]: https://libtmux.org/csharp/reference/libtmux-client-generation/

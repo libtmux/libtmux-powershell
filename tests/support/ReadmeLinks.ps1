@@ -2,7 +2,7 @@
 # Each check returns problem strings; callers decide whether any problem fails.
 Set-StrictMode -Version Latest
 
-$script:SiteRoot = 'https://libtmux.org/en'
+$script:SiteRoot = 'https://libtmux.org'
 $script:RepositoryTree = 'https://github.com/libtmux/libtmux-powershell'
 
 function Split-MarkdownText([string] $Text) {
@@ -96,17 +96,17 @@ function Get-MarkdownAnchor($Document) {
 # A cmdlet's page on libtmux.org: lowercase verb-noun behind the module prefix.
 function Get-CmdletReferenceUrl([string] $Module, [string] $Name) {
     $slug = $Name.ToLowerInvariant()
-    if ($Module -ceq 'LibTmux') { return "$script:SiteRoot/powershell/latest/reference/libtmux-$slug/" }
-    "$script:SiteRoot/powershell/latest/workspace/reference/libtmux-workspace-$slug/"
+    if ($Module -ceq 'LibTmux') { return "$script:SiteRoot/powershell/reference/libtmux-$slug/" }
+    "$script:SiteRoot/powershell/workspace/reference/libtmux-workspace-$slug/"
 }
 
 # A native type's page: the dotted name in lowercase, Workspace types under workspace/.
 function Get-TypeReferenceUrl([string] $FullName) {
     $slug = $FullName.ToLowerInvariant().Replace('.', '-')
     if ($FullName.StartsWith('LibTmux.Workspace.', [StringComparison]::Ordinal)) {
-        return "$script:SiteRoot/csharp/latest/workspace/reference/$slug/"
+        return "$script:SiteRoot/csharp/workspace/reference/$slug/"
     }
-    "$script:SiteRoot/csharp/latest/reference/$slug/"
+    "$script:SiteRoot/csharp/reference/$slug/"
 }
 
 function Get-MarkdownCodeSpan($Document) {
@@ -144,7 +144,7 @@ function Test-ReadmeApiLink($Document, [hashtable] $Cmdlets) {
         }
     }
     foreach ($link in $Document.Links) {
-        if ($link.Url -cmatch '^https://libtmux\.org/en/powershell/latest/(workspace/)?reference/libtmux-[a-z-]+/$') {
+        if ($link.Url -cmatch '^https://libtmux\.org/powershell/(workspace/)?reference/libtmux-[a-z-]+/$') {
             $named = $Cmdlets.Keys | Where-Object { $link.Url -ceq (Get-CmdletReferenceUrl $Cmdlets[$_] $_) }
             if (!$named) {
                 $problems.Add("$($Document.Path): $($link.Url) is not the page of a public cmdlet")
@@ -158,7 +158,7 @@ function Test-ReadmeApiLink($Document, [hashtable] $Cmdlets) {
 
 function Test-ReadmeTypeLinked($Document) {
     $types = @($Document.Links | Where-Object {
-        $_.Url -cmatch '^https://libtmux\.org/en/csharp/latest/(workspace/)?reference/libtmux-[a-z-]+/$' -and
+        $_.Url -cmatch '^https://libtmux\.org/csharp/(workspace/)?reference/libtmux-[a-z-]+/$' -and
         $_.Text -cmatch '^`LibTmux(\.Workspace)?\.[A-Z]\w+`$' -and
         $_.Url -ceq (Get-TypeReferenceUrl $_.Text.Trim('`'))
     })

@@ -13,7 +13,7 @@
 
 [![powershell](https://github.com/libtmux/libtmux-powershell/actions/workflows/ci.yml/badge.svg)](https://github.com/libtmux/libtmux-powershell/actions/workflows/ci.yml)
 [![LibTmux](https://img.shields.io/powershellgallery/v/LibTmux?label=LibTmux)](https://www.powershellgallery.com/packages/LibTmux/)
-[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/en/powershell/)
+[![libtmux.org](https://img.shields.io/badge/docs-libtmux.org-0b7285)](https://libtmux.org/powershell/)
 [![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/libtmux/libtmux-powershell/blob/master/LICENSE)
 
 Drive [tmux](https://github.com/tmux/tmux) from PowerShell with native cmdlets.
@@ -681,14 +681,14 @@ Reference: [every LibTmux.Workspace cmdlet][workspace-module],
   The cmdlets return its native objects and add parameter binding, help,
   formatting and `-WhatIf` / `-Confirm`.
 
-[Documentation](https://libtmux.org/en/powershell/) ·
+[Documentation](https://libtmux.org/powershell/) ·
 [Cmdlet reference](docs/reference/README.md) ·
 [Compatibility](docs/compatibility.md) ·
 [Troubleshooting](docs/troubleshooting.md) ·
 [Benchmarks](benchmarks/README.md) ·
 [Changelog](CHANGELOG.md) ·
 [Contributing](.github/CONTRIBUTING.md) ·
-[AI policy](https://libtmux.org/en/meta/ai-policy/)
+[AI policy](https://libtmux.org/meta/ai-policy/)
 
 Licensed under [MIT](LICENSE)
 ([third-party notices](licenses/THIRD-PARTY-NOTICES.md)). Part of the
@@ -696,54 +696,54 @@ Licensed under [MIT](LICENSE)
 [Python libtmux](https://github.com/tmux-python/libtmux) and
 [libtmux for .NET](https://github.com/libtmux/libtmux-dotnet).
 
-[libtmux-module]: https://libtmux.org/en/powershell/latest/reference/
-[workspace-module]: https://libtmux.org/en/powershell/latest/workspace/reference/
-[new-tmuxserver]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxserver/
-[new-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxsession/
-[split-tmuxpane]: https://libtmux.org/en/powershell/latest/reference/libtmux-split-tmuxpane/
-[set-tmuxpanesize]: https://libtmux.org/en/powershell/latest/reference/libtmux-set-tmuxpanesize/
-[set-tmuxwindowsize]: https://libtmux.org/en/powershell/latest/reference/libtmux-set-tmuxwindowsize/
-[new-tmuxwindow]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxwindow/
-[get-tmuxsnapshot]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxsnapshot/
-[remove-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-remove-tmuxsession/
-[select-tmuxwindow]: https://libtmux.org/en/powershell/latest/reference/libtmux-select-tmuxwindow/
-[invoke-tmuxpanecommand]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxpanecommand/
-[wait-tmuxpanetext]: https://libtmux.org/en/powershell/latest/reference/libtmux-wait-tmuxpanetext/
-[send-tmuxtext]: https://libtmux.org/en/powershell/latest/reference/libtmux-send-tmuxtext/
-[send-tmuxkey]: https://libtmux.org/en/powershell/latest/reference/libtmux-send-tmuxkey/
-[update-tmuxpane]: https://libtmux.org/en/powershell/latest/reference/libtmux-update-tmuxpane/
-[get-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxsession/
-[get-tmuxwindow]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxwindow/
-[get-tmuxpanecontent]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxpanecontent/
-[wait-tmuxchannel]: https://libtmux.org/en/powershell/latest/reference/libtmux-wait-tmuxchannel/
-[connect-tmuxcontrol]: https://libtmux.org/en/powershell/latest/reference/libtmux-connect-tmuxcontrol/
-[new-tmuxcommand]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxcommand/
-[invoke-tmuxcontrolcommand]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxcontrolcommand/
-[disconnect-tmuxcontrol]: https://libtmux.org/en/powershell/latest/reference/libtmux-disconnect-tmuxcontrol/
-[invoke-tmuxchain]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxchain/
-[get-tmuxqueryplan]: https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxqueryplan/
-[new-tmuxquery]: https://libtmux.org/en/powershell/latest/reference/libtmux-new-tmuxquery/
-[invoke-tmuxquery]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxquery/
-[invoke-tmuxcommand]: https://libtmux.org/en/powershell/latest/reference/libtmux-invoke-tmuxcommand/
-[watch-tmuxevent]: https://libtmux.org/en/powershell/latest/reference/libtmux-watch-tmuxevent/
-[enter-tmuxsession]: https://libtmux.org/en/powershell/latest/reference/libtmux-enter-tmuxsession/
-[get-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-get-tmuxworkspace/
-[import-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-import-tmuxworkspace/
-[resolve-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-resolve-tmuxworkspace/
-[test-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-test-tmuxworkspace/
-[get-tmuxworkspaceplan]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-get-tmuxworkspaceplan/
-[invoke-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-invoke-tmuxworkspace/
-[convertto-tmuxworkspace]: https://libtmux.org/en/powershell/latest/workspace/reference/libtmux-workspace-convertto-tmuxworkspace/
-[session]: https://libtmux.org/en/csharp/latest/reference/libtmux-session/
-[window]: https://libtmux.org/en/csharp/latest/reference/libtmux-window/
-[pane]: https://libtmux.org/en/csharp/latest/reference/libtmux-pane/
-[session-windows]: https://libtmux.org/en/csharp/latest/reference/libtmux-session-windows/
-[window-panes]: https://libtmux.org/en/csharp/latest/reference/libtmux-window-panes/
-[session-panes]: https://libtmux.org/en/csharp/latest/reference/libtmux-session-panes/
-[panerunresult]: https://libtmux.org/en/csharp/latest/reference/libtmux-panerunresult/
-[panewaitresult]: https://libtmux.org/en/csharp/latest/reference/libtmux-panewaitresult/
-[workspacefile]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspacefile/
-[workspaceresult]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceresult/
-[workspaceaction-request]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceaction-request/
-[workspaceactionkind-createsession]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceactionkind-createsession/
-[workspaceactionkind-captureresult]: https://libtmux.org/en/csharp/latest/workspace/reference/libtmux-workspace-workspaceactionkind-captureresult/
+[libtmux-module]: https://libtmux.org/powershell/reference/
+[workspace-module]: https://libtmux.org/powershell/workspace/reference/
+[new-tmuxserver]: https://libtmux.org/powershell/reference/libtmux-new-tmuxserver/
+[new-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-new-tmuxsession/
+[split-tmuxpane]: https://libtmux.org/powershell/reference/libtmux-split-tmuxpane/
+[set-tmuxpanesize]: https://libtmux.org/powershell/reference/libtmux-set-tmuxpanesize/
+[set-tmuxwindowsize]: https://libtmux.org/powershell/reference/libtmux-set-tmuxwindowsize/
+[new-tmuxwindow]: https://libtmux.org/powershell/reference/libtmux-new-tmuxwindow/
+[get-tmuxsnapshot]: https://libtmux.org/powershell/reference/libtmux-get-tmuxsnapshot/
+[remove-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-remove-tmuxsession/
+[select-tmuxwindow]: https://libtmux.org/powershell/reference/libtmux-select-tmuxwindow/
+[invoke-tmuxpanecommand]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxpanecommand/
+[wait-tmuxpanetext]: https://libtmux.org/powershell/reference/libtmux-wait-tmuxpanetext/
+[send-tmuxtext]: https://libtmux.org/powershell/reference/libtmux-send-tmuxtext/
+[send-tmuxkey]: https://libtmux.org/powershell/reference/libtmux-send-tmuxkey/
+[update-tmuxpane]: https://libtmux.org/powershell/reference/libtmux-update-tmuxpane/
+[get-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-get-tmuxsession/
+[get-tmuxwindow]: https://libtmux.org/powershell/reference/libtmux-get-tmuxwindow/
+[get-tmuxpanecontent]: https://libtmux.org/powershell/reference/libtmux-get-tmuxpanecontent/
+[wait-tmuxchannel]: https://libtmux.org/powershell/reference/libtmux-wait-tmuxchannel/
+[connect-tmuxcontrol]: https://libtmux.org/powershell/reference/libtmux-connect-tmuxcontrol/
+[new-tmuxcommand]: https://libtmux.org/powershell/reference/libtmux-new-tmuxcommand/
+[invoke-tmuxcontrolcommand]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxcontrolcommand/
+[disconnect-tmuxcontrol]: https://libtmux.org/powershell/reference/libtmux-disconnect-tmuxcontrol/
+[invoke-tmuxchain]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxchain/
+[get-tmuxqueryplan]: https://libtmux.org/powershell/reference/libtmux-get-tmuxqueryplan/
+[new-tmuxquery]: https://libtmux.org/powershell/reference/libtmux-new-tmuxquery/
+[invoke-tmuxquery]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxquery/
+[invoke-tmuxcommand]: https://libtmux.org/powershell/reference/libtmux-invoke-tmuxcommand/
+[watch-tmuxevent]: https://libtmux.org/powershell/reference/libtmux-watch-tmuxevent/
+[enter-tmuxsession]: https://libtmux.org/powershell/reference/libtmux-enter-tmuxsession/
+[get-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-get-tmuxworkspace/
+[import-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-import-tmuxworkspace/
+[resolve-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-resolve-tmuxworkspace/
+[test-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-test-tmuxworkspace/
+[get-tmuxworkspaceplan]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-get-tmuxworkspaceplan/
+[invoke-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-invoke-tmuxworkspace/
+[convertto-tmuxworkspace]: https://libtmux.org/powershell/workspace/reference/libtmux-workspace-convertto-tmuxworkspace/
+[session]: https://libtmux.org/csharp/reference/libtmux-session/
+[window]: https://libtmux.org/csharp/reference/libtmux-window/
+[pane]: https://libtmux.org/csharp/reference/libtmux-pane/
+[session-windows]: https://libtmux.org/csharp/reference/libtmux-session-windows/
+[window-panes]: https://libtmux.org/csharp/reference/libtmux-window-panes/
+[session-panes]: https://libtmux.org/csharp/reference/libtmux-session-panes/
+[panerunresult]: https://libtmux.org/csharp/reference/libtmux-panerunresult/
+[panewaitresult]: https://libtmux.org/csharp/reference/libtmux-panewaitresult/
+[workspacefile]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspacefile/
+[workspaceresult]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceresult/
+[workspaceaction-request]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceaction-request/
+[workspaceactionkind-createsession]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceactionkind-createsession/
+[workspaceactionkind-captureresult]: https://libtmux.org/csharp/workspace/reference/libtmux-workspace-workspaceactionkind-captureresult/

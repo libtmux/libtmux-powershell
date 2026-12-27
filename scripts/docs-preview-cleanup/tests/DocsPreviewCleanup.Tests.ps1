@@ -32,7 +32,7 @@ foreach ($pr in '', '0', '012', 'abc', '12 ', '-3', '1.5') {
     Assert-Refused 'must be numeric' { $null = Get-CleanupEligibility '{"number": 12, "state": "closed"}' $pr }
     Assert-Refused 'must be numeric' { $null = Get-PreviewPrefix 'bucket' $pr }
 }
-Assert-That ((Get-PreviewPrefix 'docs-bucket' '34') -ceq 's3://docs-bucket/en/powershell/pr-34/') 'The preview prefix is wrong.'
+Assert-That ((Get-PreviewPrefix 'docs-bucket' '34') -ceq 's3://docs-bucket/pr-powershell-34/') 'The preview prefix is wrong.'
 
 # The command line refuses a number before it calls gh or aws.
 $script = Join-Path $PSScriptRoot '../DocsPreviewCleanup.ps1'

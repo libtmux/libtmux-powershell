@@ -225,10 +225,10 @@ The captured screen includes `hello from PowerShell`.
 
 More: [capturing output](capture.md).
 
-[panerunresult-timedout]: https://libtmux.org/en/csharp/latest/reference/libtmux-panerunresult-timedout/
-[panerunresult-linesmissed]: https://libtmux.org/en/csharp/latest/reference/libtmux-panerunresult-linesmissed/
-[panerunresult-anchorlost]: https://libtmux.org/en/csharp/latest/reference/libtmux-panerunresult-anchorlost/
-[panewaitoutcome-timedout]: https://libtmux.org/en/csharp/latest/reference/libtmux-panewaitoutcome-timedout/
-[panewaitoutcome-paneexited]: https://libtmux.org/en/csharp/latest/reference/libtmux-panewaitoutcome-paneexited/
-[panewaitresult-linesmissed]: https://libtmux.org/en/csharp/latest/reference/libtmux-panewaitresult-linesmissed/
-[panewaitresult-anchorlost]: https://libtmux.org/en/csharp/latest/reference/libtmux-panewaitresult-anchorlost/
+[panerunresult-timedout]: https://libtmux.org/csharp/reference/libtmux-panerunresult-timedout/
+[panerunresult-linesmissed]: https://libtmux.org/csharp/reference/libtmux-panerunresult-linesmissed/
+[panerunresult-anchorlost]: https://libtmux.org/csharp/reference/libtmux-panerunresult-anchorlost/
+[panewaitoutcome-timedout]: https://libtmux.org/csharp/reference/libtmux-panewaitoutcome-timedout/
+[panewaitoutcome-paneexited]: https://libtmux.org/csharp/reference/libtmux-panewaitoutcome-paneexited/
+[panewaitresult-linesmissed]: https://libtmux.org/csharp/reference/libtmux-panewaitresult-linesmissed/
+[panewaitresult-anchorlost]: https://libtmux.org/csharp/reference/libtmux-panewaitresult-anchorlost/

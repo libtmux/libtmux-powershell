@@ -7,8 +7,8 @@ Check that a pull request is closed, then delete its documentation preview.
 appends `should_cleanup=true` to the GITHUB_OUTPUT file when it is closed. It
 writes `should_cleanup=false` first, so a failed check leaves the cleanup off.
 A closed event can be rerun after the pull request reopens, which is why the
-state is read again. `delete` removes the preview under the PowerShell prefix
-of the docs bucket with the aws CLI. Either exits 1 when the pull request
+state is read again. `delete` removes the preview from the docs bucket with the
+aws CLI. Either exits 1 when the pull request
 number is not a positive integer.
 
 .EXAMPLE

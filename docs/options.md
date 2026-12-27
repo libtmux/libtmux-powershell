@@ -57,9 +57,9 @@ later owners run, and [`Stop`][erroraction-stop] ends the pipeline. Cancellation
 cannot undo a mutation already sent, and readback is not atomic with other
 clients.
 
-[tmuxoption-name]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxoption-name/
-[tmuxoption-index]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxoption-index/
-[tmuxoption-value]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxoption-value/
-[tmuxoptionvalue-raw]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxoptionvalue-raw/
-[tmuxoptionvalue-boolean]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxoptionvalue-boolean/
+[tmuxoption-name]: https://libtmux.org/csharp/reference/libtmux-tmuxoption-name/
+[tmuxoption-index]: https://libtmux.org/csharp/reference/libtmux-tmuxoption-index/
+[tmuxoption-value]: https://libtmux.org/csharp/reference/libtmux-tmuxoption-value/
+[tmuxoptionvalue-raw]: https://libtmux.org/csharp/reference/libtmux-tmuxoptionvalue-raw/
+[tmuxoptionvalue-boolean]: https://libtmux.org/csharp/reference/libtmux-tmuxoptionvalue-boolean/
 [erroraction-stop]: https://learn.microsoft.com/en-us/dotnet/api/system.management.automation.actionpreference#system-management-automation-actionpreference-stop

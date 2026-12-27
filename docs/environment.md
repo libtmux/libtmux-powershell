@@ -54,6 +54,6 @@ Errors keep the original core exception and owner. `-ErrorAction Continue` lets
 later owners run, and [`Stop`][erroraction-stop] ends the pipeline. Cancellation
 cannot undo a mutation already sent.
 
-[tmuxenvironmententry-name]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxenvironmententry-name/
-[tmuxenvironmententry-value]: https://libtmux.org/en/csharp/latest/reference/libtmux-tmuxenvironmententry-value/
+[tmuxenvironmententry-name]: https://libtmux.org/csharp/reference/libtmux-tmuxenvironmententry-name/
+[tmuxenvironmententry-value]: https://libtmux.org/csharp/reference/libtmux-tmuxenvironmententry-value/
 [erroraction-stop]: https://learn.microsoft.com/en-us/dotnet/api/system.management.automation.actionpreference#system-management-automation-actionpreference-stop

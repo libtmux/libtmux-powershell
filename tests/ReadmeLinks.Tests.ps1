@@ -80,11 +80,11 @@ $paneUrl = Get-CmdletReferenceUrl 'LibTmux' 'Get-TmuxPane'
 Assert-Planted 'clean' "Use [``Get-TmuxPane``][pane].`n`n[pane]: $paneUrl`n" ''
 Assert-Planted 'unlinked cmdlet' "Use ``Get-TmuxPane`` here.`n" 'first mention of `Get-TmuxPane` is not a link'
 Assert-Planted 'late link' "Use ``Get-TmuxPane``, then [``Get-TmuxPane``][pane].`n`n[pane]: $paneUrl`n" 'first mention of `Get-TmuxPane` is not a link'
-Assert-Planted 'wrong cmdlet page' "Use [``Get-TmuxPane``](https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxsession/).`n" 'not https://libtmux.org/en/powershell/latest/reference/libtmux-get-tmuxpane/'
+Assert-Planted 'wrong cmdlet page' "Use [``Get-TmuxPane``](https://libtmux.org/powershell/reference/libtmux-get-tmuxsession/).`n" 'not https://libtmux.org/powershell/reference/libtmux-get-tmuxpane/'
 Assert-Planted 'unlinked type' "A ``LibTmux.Session`` appears.`n" 'first mention of `LibTmux.Session` is not a link'
 Assert-Planted 'no type link' "Plain text.`n" 'no public type is linked' $true
 $fence = '```'
-Assert-Planted 'link in code' "Text.`n`n${fence}powershell`n# https://libtmux.org/en/powershell/latest/`n${fence}`n" 'a link sits inside a code block'
+Assert-Planted 'link in code' "Text.`n`n${fence}powershell`n# https://libtmux.org/powershell/`n${fence}`n" 'a link sits inside a code block'
 Assert-Planted 'missing heading' "See [it](#nowhere).`n" 'no heading for #nowhere'
 Assert-Planted 'untracked path' "See [dir](https://github.com/libtmux/libtmux-powershell/tree/master/src/Nope).`n" 'src/Nope is not tracked'
 Assert-Planted 'missing package heading' "### Plain`n" 'no package heading links' $true
