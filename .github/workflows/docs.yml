@@ -1,68 +1,108 @@
 name: docs
 
-# Publishes this port's documentation to https://libtmux.org/powershell/, which
-# describes master. A `v*` release tag builds the same pages from master
-# again, so their install commands name the new release.
-#
-# libtmux/docs builds and publishes the tree, through two reusable workflows
-# pinned to one commit: port-docs.yml builds it from this repository's source,
-# and reusable-deploy.yml publishes it. Bump both pins together.
+# A trial of libtmux/docs' action: a push to the docs-action branch publishes to
+# the test sites, dev.libtmux.org and cf-dev.libtmux.org. A pull request is only
+# built and checked. A maintainer can put it online for three days:
+# gh workflow run docs.yml --ref docs-action -f pr=NUMBER
+# Not for the default branch.
 
 on:
-  pull_request:
   push:
-    branches: [master]
-    tags: ['v*']
+    branches: [docs-action]
+  pull_request:
   workflow_dispatch:
     inputs:
-      source-ref:
-        description: Exact source ref to build
-        required: true
-        default: master
-      publish:
-        description: Publish after the exact build passes
-        required: true
-        type: boolean
-        default: false
+      pr:
+        description: Pull request to preview. Empty builds and checks this branch.
+        required: false
+        type: string
 
 permissions:
   contents: read
 
-# Keep publication and close cleanup in one queue. The lock covers builds
-# too, so a close event cannot delete a preview before its build publishes.
 concurrency:
-  group: docs-deploy-${{ github.repository }}
-  queue: max
+  group: docs-action-${{ inputs.pr || github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # The shared identity uses github.sha, the tested PR merge commit. Only
-  # same-repository PRs publish; fork PRs run the build without publishing.
-  build:
-    uses: libtmux/docs/.github/workflows/port-docs.yml@1010a994972b4cfe39be5ca33076357ed38e6ed7
-    with:
-      port: powershell
-      publish-previews: true
-      source-ref: ${{ inputs.source-ref }}
-      publish: ${{ inputs.publish == true }}
-
-  publish:
-    needs: build
-    if: needs.build.outputs.should-publish == 'true'
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+  docs:
+    if: ${{ !inputs.pr }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
-    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@1010a994972b4cfe39be5ca33076357ed38e6ed7
-    with:
-      path-prefix: ${{ matrix.tree }}
-      artifact: docs-powershell-${{ matrix.version }}
-      version-kind: ${{ matrix.kind }}
-      require-current-pr: true
-      port: powershell
-      version: ${{ matrix.version }}
-      environment: ${{ matrix.kind == 'pr' && 'docs-preview' || 'docs' }}
-    secrets:
-      role-arn: ${{ secrets[matrix.kind == 'pr' && 'LIBTMUX_DOCS_PREVIEW_ROLE_ARN' || 'LIBTMUX_DOCS_ROLE_ARN'] }}
-      bucket: ${{ secrets.LIBTMUX_DOCS_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: false
+
+      # 7.4.22 is .tool-versions' pin. The checksum is the one its release lists.
+      - name: Install the pinned PowerShell
+        env:
+          VERSION: 7.4.22
+          SHA256: 9de443bef974f219c98a33b0f4096aace7f30b42188f37a1b14c5da7e82c8a6a
+        run: |
+          grep -qx "powershell $VERSION" .tool-versions
+          archive=$RUNNER_TEMP/powershell.tar.gz
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/PowerShell/PowerShell/releases/download/v$VERSION/powershell-$VERSION-linux-x64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/powershell"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/powershell"
+          chmod +x "$RUNNER_TEMP/powershell/pwsh"
+          echo "$RUNNER_TEMP/powershell" >> "$GITHUB_PATH"
+      # The test site's role, in the account that production's role names.
+      - id: test-site
+        if: github.event_name == 'push'
+        env:
+          PRODUCTION_ROLE: ${{ secrets.LIBTMUX_DOCS_ROLE_ARN }}
+        run: |
+          account=${PRODUCTION_ROLE%%:role/*}
+          echo "::add-mask::${account##*:}"
+          echo "role-arn=$account:role/libtmux-org-dev-powershell-publisher" >> "$GITHUB_OUTPUT"
+      - id: docs
+        uses: libtmux/docs@c3340c3fb6754d513e8f0f83995a2c9d429b27c1
+        with:
+          port: powershell
+          prepare: |
+            pwsh -NoLogo -NoProfile -File eng/Setup.ps1
+            pwsh -NoLogo -NoProfile -File eng/Export-Docs.ps1 -SourceRoot "$PWD" -Restore
+          publish: ${{ github.event_name == 'push' }}
+          site: https://dev.libtmux.org
+          role-arn: ${{ steps.test-site.outputs.role-arn }}
+          bucket: s3.dev.libtmux.org
+          cloudflare-worker: libtmux-org-cf-dev-powershell
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Runs none of the pull request's code: it publishes what the job above built.
+  preview:
+    if: inputs.pr
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    steps:
+      - id: test-site
+        env:
+          PRODUCTION_ROLE: ${{ secrets.LIBTMUX_DOCS_ROLE_ARN }}
+        run: |
+          account=${PRODUCTION_ROLE%%:role/*}
+          echo "::add-mask::${account##*:}"
+          echo "role-arn=$account:role/libtmux-org-dev-powershell-preview-publisher" >> "$GITHUB_OUTPUT"
+      - uses: libtmux/docs/preview@c3340c3fb6754d513e8f0f83995a2c9d429b27c1
+        with:
+          port: powershell
+          pull-request: ${{ inputs.pr }}
+          site: https://dev.libtmux.org
+          role-arn: ${{ steps.test-site.outputs.role-arn }}
+          bucket: s3.dev.libtmux.org
