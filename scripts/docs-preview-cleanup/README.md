@@ -4,7 +4,7 @@ Deletes the documentation preview of a closed pull request.
 [`docs-preview-cleanup.yml`](../../.github/workflows/docs-preview-cleanup.yml)
 runs it when a same-repository pull request closes, on that pull request's copy
 of the scripts. The boundary is the cleanup role, which can only list and delete
-under `en/powershell/pr-*` and `ja/powershell/pr-*`.
+under `pr-powershell-*`.
 
 `DocsPreviewCleanup.ps1` has two actions:
 
@@ -15,7 +15,7 @@ under `en/powershell/pr-*` and `ja/powershell/pr-*`.
   `should_cleanup=false` first and exits 1 when the number is not a positive
   integer or the response is not the pull request asked for, with a state
   other than open or closed.
-- `delete` runs `aws s3 rm` on `s3://<bucket>/en/powershell/pr-<number>/`
+- `delete` runs `aws s3 rm` on `s3://<bucket>/pr-powershell-<number>/`
   with `--recursive`, after the same number check.
 
 ```console

@@ -31,7 +31,7 @@ function Get-CleanupEligibility([string] $Response, [string] $Pr) {
 # Returns the S3 prefix that holds the preview of one pull request.
 function Get-PreviewPrefix([string] $Bucket, [string] $Pr) {
     Assert-PullRequestNumber $Pr
-    "s3://$Bucket/en/powershell/pr-$Pr/"
+    "s3://$Bucket/pr-powershell-$Pr/"
 }
 
 Export-ModuleMember -Function Assert-PullRequestNumber, Get-CleanupEligibility, Get-PreviewPrefix
