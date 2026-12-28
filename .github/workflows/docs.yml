@@ -38,7 +38,7 @@ jobs:
   # The shared identity uses github.sha, the tested PR merge commit. Only
   # same-repository PRs publish; fork PRs run the build without publishing.
   build:
-    uses: libtmux/docs/.github/workflows/port-docs.yml@1010a994972b4cfe39be5ca33076357ed38e6ed7
+    uses: libtmux/docs/.github/workflows/port-docs.yml@83123f0af7c73dfe462ff688a87e9c613dc32501
     with:
       port: powershell
       publish-previews: true
@@ -54,7 +54,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@1010a994972b4cfe39be5ca33076357ed38e6ed7
+    uses: libtmux/docs/.github/workflows/reusable-deploy.yml@83123f0af7c73dfe462ff688a87e9c613dc32501
     with:
       path-prefix: ${{ matrix.tree }}
       artifact: docs-powershell-${{ matrix.version }}
