@@ -1,0 +1,97 @@
+[
+  {
+    "port": "powershell",
+    "owner": "LibTmux",
+    "names": [
+      "Get-TmuxPaneContent"
+    ],
+    "commands": [
+      "list-panes"
+    ],
+    "kind": "other-command",
+    "why": "Get-TmuxPaneContent captures the pane's text with capture-pane through Pane.CaptureAsync; it lists no panes.",
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/GetTmuxPaneContentCommand.cs",
+        "has": [
+          "Pane.CaptureAsync("
+        ]
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "owner": "LibTmux",
+    "names": [
+      "New-TmuxWindowLink"
+    ],
+    "commands": [
+      "new-window"
+    ],
+    "kind": "other-command",
+    "why": "New-TmuxWindowLink links an existing window into another session with link-window; it creates no window.",
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/NewTmuxWindowLinkCommand.cs",
+        "has": [
+          "Window.LinkAsync("
+        ]
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "owner": "LibTmux",
+    "names": [
+      "Remove-TmuxWindowLink"
+    ],
+    "commands": [
+      "kill-window",
+      "link-window"
+    ],
+    "kind": "other-command",
+    "why": "Remove-TmuxWindowLink removes a window's placement with unlink-window; it does not kill the window or link one.",
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/RemoveTmuxWindowLinkCommand.cs",
+        "has": [
+          "Window.UnlinkAsync("
+        ]
+      }
+    ]
+  },
+  {
+    "port": "powershell",
+    "owner": "LibTmux",
+    "names": [
+      "Select-TmuxPane",
+      "Select-TmuxWindow"
+    ],
+    "commands": [
+      "select-pane",
+      "select-window"
+    ],
+    "kind": "no-send",
+    "why": "Select-TmuxPane and Select-TmuxWindow pick objects from the pipeline with a query, as Select-Object does; they send no select-pane or select-window.",
+    "evidence": [
+      {
+        "at": "src/LibTmux.PowerShell/SelectTmuxPaneCommand.cs",
+        "has": [
+          "QuerySelection<Pane>"
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SelectTmuxPaneCommand.cs",
+        "has": [
+          "selection.Process("
+        ]
+      },
+      {
+        "at": "src/LibTmux.PowerShell/SelectTmuxWindowCommand.cs",
+        "has": [
+          "QuerySelection<Window>"
+        ]
+      }
+    ]
+  }
+]

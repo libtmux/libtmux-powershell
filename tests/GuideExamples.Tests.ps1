@@ -13,11 +13,13 @@ $moduleVersion = (& "$PSScriptRoot/../eng/ReleaseVersion.ps1").ModuleVersion
 $root = Split-Path $PSScriptRoot
 
 # The root README, each package README and the guides carry executable fences.
+# The pages of libtmux.org are built and checked with that site instead.
 function Get-GuideDocumentFile {
     @(Get-Item "$root/README.md") +
         @(Get-ChildItem "$root/src" -Filter 'README.md' -Recurse) +
         @(Get-ChildItem "$root/docs" -Filter '*.md' -Recurse | Where-Object {
-            !$_.FullName.StartsWith("$root/docs/reference/", [StringComparison]::Ordinal)
+            !$_.FullName.StartsWith("$root/docs/reference/", [StringComparison]::Ordinal) -and
+            !$_.FullName.StartsWith("$root/docs/pages/", [StringComparison]::Ordinal)
         })
 }
 
