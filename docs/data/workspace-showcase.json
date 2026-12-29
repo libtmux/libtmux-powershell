@@ -1,0 +1,482 @@
+{
+  "repo": "libtmux/libtmux-powershell",
+  "revision": "495ac0d49c26cb313477fcf2e473bf4df28c2866",
+  "support": {
+    "presets": {
+      "2-pane-synchronized": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "2-pane-vertical": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "3-pane": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "4-pane": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "blank-panes": {
+        "supported": "no",
+        "reason": "`pane` and `blank` entries are typed into the shell as commands.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "shellCommands: command is null ? [] : [command]",
+          "line": 142,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "env-variables": {
+        "supported": "no",
+        "reason": "Session and window names and `before_script` are not expanded, and a host script needs `-AllowHostScripts`.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceFile.cs",
+          "find": "names and environment values remain literal",
+          "line": 354,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "focus-window-and-panes": {
+        "supported": "no",
+        "reason": "`pane` and `blank` entries are typed into the shell as commands.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "shellCommands: command is null ? [] : [command]",
+          "line": 142,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "main-pane-height-percentage": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "main-pane-height": {
+        "supported": "yes",
+        "tested": "other"
+      },
+      "minimal": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "options": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "pane-shell": {
+        "supported": "no",
+        "reason": "`window_shell`, `shell` and `suppress_history` are not keys.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "PaneKeys",
+          "line": 18,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "plugin-system": {
+        "supported": "no",
+        "reason": "`plugins` is not a key.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "RootKeys",
+          "line": 12,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "session-environment": {
+        "supported": "yes",
+        "tested": "other"
+      },
+      "shorthands": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "skip-send-pane-level": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "skip-send": {
+        "supported": "yes",
+        "tested": "identical"
+      },
+      "sleep-pane-level": {
+        "supported": "no",
+        "reason": "`sleep_before` is not a pane key.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "PaneKeys",
+          "line": 18,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "sleep-virtualenv": {
+        "supported": "no",
+        "reason": "A command accepts only `cmd` and `enter`.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "[\"cmd\", \"enter\"]",
+          "line": 217,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "sleep": {
+        "supported": "no",
+        "reason": "A command accepts only `cmd` and `enter`.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "[\"cmd\", \"enter\"]",
+          "line": 217,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "start-directory": {
+        "supported": "yes",
+        "tested": "other"
+      },
+      "suppress-history": {
+        "supported": "no",
+        "reason": "`suppress_history` is not a key at any level.",
+        "cite": {
+          "path": "src/LibTmux.Workspace/WorkspaceYamlParser.cs",
+          "find": "RootKeys",
+          "line": 12,
+          "from": "csharp"
+        },
+        "tested": "missing"
+      },
+      "window-index": {
+        "supported": "yes",
+        "tested": "identical"
+      }
+    }
+  },
+  "examples": [
+    {
+      "topic": "shorthand",
+      "also": [],
+      "tmuxp": "shorthands",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-shorthands.yaml"
+      },
+      "yaml": "session_name: shorthands\nwindows:\n  - window_name: long form\n    panes:\n      - shell_command:\n          - echo 'did you know'\n          - echo 'you can inline'\n      - shell_command: echo 'single commands'\n      - echo 'for panes'",
+      "sha256": "81efab71a4013c5ac15d1d1479ded76cea8e15f5d3ab91f722e4a1595612fac6",
+      "json": "{\n  \"session_name\": \"shorthands\",\n  \"windows\": [\n    {\n      \"window_name\": \"long form\",\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"echo 'did you know'\",\n            \"echo 'you can inline'\"\n          ]\n        },\n        {\n          \"shell_command\": \"echo 'single commands'\"\n        },\n        \"echo 'for panes'\"\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "two-pane",
+      "also": [],
+      "tmuxp": "2-pane-vertical",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-2-pane-vertical.yaml"
+      },
+      "yaml": "session_name: 2-pane-vertical\nwindows:\n  - window_name: my test window\n    panes:\n      - echo hello\n      - echo hello",
+      "sha256": "6662b24e292831a8ceb423d095a93c3b6362f9055822f23f7b261056e6812a88",
+      "json": "{\n  \"session_name\": \"2-pane-vertical\",\n  \"windows\": [\n    {\n      \"window_name\": \"my test window\",\n      \"panes\": [\n        \"echo hello\",\n        \"echo hello\"\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "three-pane",
+      "also": [
+        "shell-command-before"
+      ],
+      "tmuxp": "3-pane",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-3-pane.yaml"
+      },
+      "yaml": "session_name: 3-panes\nwindows:\n  - window_name: dev window\n    layout: main-vertical\n    shell_command_before:\n      - cd ~/\n    panes:\n      - shell_command:\n          - cd /var/log\n          - ls -al | grep \\.log\n      - echo hello\n      - echo hello",
+      "sha256": "5e62b2989cf7874573ad0e6bbedcbcb5cd716a0aef5766b6da3faedf39caada2",
+      "json": "{\n  \"session_name\": \"3-panes\",\n  \"windows\": [\n    {\n      \"window_name\": \"dev window\",\n      \"layout\": \"main-vertical\",\n      \"shell_command_before\": [\n        \"cd ~/\"\n      ],\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"cd /var/log\",\n            \"ls -al | grep \\\\.log\"\n          ]\n        },\n        \"echo hello\",\n        \"echo hello\"\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "four-pane",
+      "also": [
+        "tiled"
+      ],
+      "tmuxp": "4-pane",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-4-pane.yaml"
+      },
+      "yaml": "session_name: 4-pane-split\nwindows:\n  - window_name: dev window\n    layout: tiled\n    shell_command_before:\n      - cd ~/\n    panes:\n      - shell_command:\n          - cd /var/log\n          - ls -al | grep \\.log\n      - echo hello\n      - echo hello\n      - echo hello",
+      "sha256": "d6602c95663737398020a289f4e16a52992143b910a6389d719f2ec044bba75d",
+      "json": "{\n  \"session_name\": \"4-pane-split\",\n  \"windows\": [\n    {\n      \"window_name\": \"dev window\",\n      \"layout\": \"tiled\",\n      \"shell_command_before\": [\n        \"cd ~/\"\n      ],\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"cd /var/log\",\n            \"ls -al | grep \\\\.log\"\n          ]\n        },\n        \"echo hello\",\n        \"echo hello\",\n        \"echo hello\"\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "main-horizontal",
+      "also": [
+        "three-pane"
+      ],
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-window_options.yaml"
+      },
+      "yaml": "session_name: test window options\nstart_directory: '~'\nwindows:\n- layout: main-horizontal\n  options:\n    main-pane-height: 5\n  panes:\n  - pane\n  - pane\n  - pane\n  window_name: editor",
+      "sha256": "e3c72e20fe1fefd93dc8ebb4c76f69c9860ae66c4d9078476911d5d97637ad50",
+      "json": "{\n  \"session_name\": \"test window options\",\n  \"start_directory\": \"~\",\n  \"windows\": [\n    {\n      \"layout\": \"main-horizontal\",\n      \"options\": {\n        \"main-pane-height\": 5\n      },\n      \"panes\": [\n        \"pane\",\n        \"pane\",\n        \"pane\"\n      ],\n      \"window_name\": \"editor\"\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "window options fixture",
+          "line": 302,
+          "via": "cli",
+          "checks": "Runs the workspace cmdlets Import-TmuxWorkspace, Resolve-TmuxWorkspace, Get-TmuxWorkspacePlan and Invoke-TmuxWorkspace on the file against real tmux and checks the layout, the main-pane-height option and each pane's directory."
+        }
+      ]
+    },
+    {
+      "topic": "shell-command-before",
+      "also": [
+        "environment",
+        "start-directory",
+        "two-pane"
+      ],
+      "source": {
+        "path": "tests/fixtures/workspace/corpus.yaml"
+      },
+      "note": "`${PROJECT_ROOT}` and `${OPTION_TAG}` are variables the loader expands.",
+      "yaml": "session_name: corpus\nstart_directory: ${PROJECT_ROOT}\noptions:\n  default-command: exec /bin/sh\n  '@corpus-session': yaml-original\nenvironment:\n  CORPUS_SESSION: yaml-root\n  CORPUS_LAYER: session\nshell_command_before:\n  - cmd: echo session >> order.txt\nwindows:\n  - window_name: yaml-editor\n    start_directory: window\n    layout: even-horizontal\n    focus: true\n    options:\n      '@corpus-window': '${OPTION_TAG}'\n    environment:\n      CORPUS_WINDOW: yaml-window\n      CORPUS_LAYER: window\n    shell_command_before:\n      - cmd: echo window >> order.txt\n    panes:\n      - shell_command:\n          - cmd: echo command >> order.txt\n          - 'echo \"$CORPUS_SESSION|$CORPUS_WINDOW|$CORPUS_PANE|$CORPUS_LAYER\" > environment.txt'\n          - tmux wait-for -S corpus-yaml-first\n      - start_directory: pane\n        focus: true\n        options:\n          '@corpus-pane': yaml\n        environment:\n          CORPUS_PANE: yaml-pane\n          CORPUS_LAYER: pane\n        shell_command_before:\n          - cmd: echo pane >> order.txt\n        shell_command:\n          - echo command >> order.txt\n          - 'echo \"$CORPUS_SESSION|$CORPUS_WINDOW|$CORPUS_PANE|$CORPUS_LAYER\" > environment.txt'\n          - tmux wait-for -S corpus-yaml-second",
+      "sha256": "876e50e4403c5f62c6977aaf9112d497f6032fb076efdb70b60ba0f0dbc3fb4c",
+      "json": "{\n  \"session_name\": \"corpus\",\n  \"start_directory\": \"${PROJECT_ROOT}\",\n  \"options\": {\n    \"default-command\": \"exec /bin/sh\",\n    \"@corpus-session\": \"yaml-original\"\n  },\n  \"environment\": {\n    \"CORPUS_SESSION\": \"yaml-root\",\n    \"CORPUS_LAYER\": \"session\"\n  },\n  \"shell_command_before\": [\n    {\n      \"cmd\": \"echo session >> order.txt\"\n    }\n  ],\n  \"windows\": [\n    {\n      \"window_name\": \"yaml-editor\",\n      \"start_directory\": \"window\",\n      \"layout\": \"even-horizontal\",\n      \"focus\": true,\n      \"options\": {\n        \"@corpus-window\": \"${OPTION_TAG}\"\n      },\n      \"environment\": {\n        \"CORPUS_WINDOW\": \"yaml-window\",\n        \"CORPUS_LAYER\": \"window\"\n      },\n      \"shell_command_before\": [\n        {\n          \"cmd\": \"echo window >> order.txt\"\n        }\n      ],\n      \"panes\": [\n        {\n          \"shell_command\": [\n            {\n              \"cmd\": \"echo command >> order.txt\"\n            },\n            \"echo \\\"$CORPUS_SESSION|$CORPUS_WINDOW|$CORPUS_PANE|$CORPUS_LAYER\\\" > environment.txt\",\n            \"tmux wait-for -S corpus-yaml-first\"\n          ]\n        },\n        {\n          \"start_directory\": \"pane\",\n          \"focus\": true,\n          \"options\": {\n            \"@corpus-pane\": \"yaml\"\n          },\n          \"environment\": {\n            \"CORPUS_PANE\": \"yaml-pane\",\n            \"CORPUS_LAYER\": \"pane\"\n          },\n          \"shell_command_before\": [\n            {\n              \"cmd\": \"echo pane >> order.txt\"\n            }\n          ],\n          \"shell_command\": [\n            \"echo command >> order.txt\",\n            \"echo \\\"$CORPUS_SESSION|$CORPUS_WINDOW|$CORPUS_PANE|$CORPUS_LAYER\\\" > environment.txt\",\n            \"tmux wait-for -S corpus-yaml-second\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "corpus fixture",
+          "line": 138,
+          "via": "cli",
+          "checks": "Runs the workspace cmdlets Import-TmuxWorkspace, Resolve-TmuxWorkspace, Get-TmuxWorkspacePlan and Invoke-TmuxWorkspace on the file against real tmux and checks the order of the commands, the environment each pane sees and each pane's directory."
+        }
+      ]
+    },
+    {
+      "topic": "environment",
+      "also": [],
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-environment_vars.yaml"
+      },
+      "yaml": "session_name: test env vars\nstart_directory: \"~\"\nenvironment:\n  FOO: SESSION\n  PATH: /tmp\nwindows:\n- window_name: no_overrides\n  panes:\n  - pane\n- window_name: window_overrides\n  environment:\n    FOO: WINDOW\n  panes:\n  - pane\n- window_name: pane_overrides\n  panes:\n  - environment:\n      FOO: PANE\n- window_name: both_overrides\n  environment:\n    FOO: WINDOW\n  panes:\n  - pane\n  - environment:\n      FOO: PANE\n# This test case it just needed for warnings issued in old versions of tmux.\n- window_name: both_overrides_on_first_pane\n  environment:\n    FOO: WINDOW\n  panes:\n  - environment:\n      FOO: PANE",
+      "sha256": "e84adad56538f623472d00a1b2515905c0175d1556011fe7abc867b9e8bc80fd",
+      "json": "{\n  \"session_name\": \"test env vars\",\n  \"start_directory\": \"~\",\n  \"environment\": {\n    \"FOO\": \"SESSION\",\n    \"PATH\": \"/tmp\"\n  },\n  \"windows\": [\n    {\n      \"window_name\": \"no_overrides\",\n      \"panes\": [\n        \"pane\"\n      ]\n    },\n    {\n      \"window_name\": \"window_overrides\",\n      \"environment\": {\n        \"FOO\": \"WINDOW\"\n      },\n      \"panes\": [\n        \"pane\"\n      ]\n    },\n    {\n      \"window_name\": \"pane_overrides\",\n      \"panes\": [\n        {\n          \"environment\": {\n            \"FOO\": \"PANE\"\n          }\n        }\n      ]\n    },\n    {\n      \"window_name\": \"both_overrides\",\n      \"environment\": {\n        \"FOO\": \"WINDOW\"\n      },\n      \"panes\": [\n        \"pane\",\n        {\n          \"environment\": {\n            \"FOO\": \"PANE\"\n          }\n        }\n      ]\n    },\n    {\n      \"window_name\": \"both_overrides_on_first_pane\",\n      \"environment\": {\n        \"FOO\": \"WINDOW\"\n      },\n      \"panes\": [\n        {\n          \"environment\": {\n            \"FOO\": \"PANE\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "environment variables fixture",
+          "line": 252,
+          "via": "cli",
+          "checks": "Runs the workspace cmdlets Import-TmuxWorkspace, Resolve-TmuxWorkspace, Get-TmuxWorkspacePlan and Invoke-TmuxWorkspace on the file against real tmux and checks the session environment and the value each pane prints."
+        }
+      ]
+    },
+    {
+      "topic": "start-directory",
+      "also": [
+        "two-pane"
+      ],
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-first_pane_start_directory.yaml"
+      },
+      "yaml": "session_name: sample workspace\nwindows:\n  - panes:\n    - start_directory: /usr\n    - start_directory: /etc",
+      "sha256": "2a3e7cc17c6df13851b2fb5f1bb95ed4b81502bebdcc84136ca6378957890d47",
+      "json": "{\n  \"session_name\": \"sample workspace\",\n  \"windows\": [\n    {\n      \"panes\": [\n        {\n          \"start_directory\": \"/usr\"\n        },\n        {\n          \"start_directory\": \"/etc\"\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "first pane start directory fixture",
+          "line": 233,
+          "via": "cli",
+          "checks": "Runs the workspace cmdlets Import-TmuxWorkspace, Get-TmuxWorkspacePlan and Invoke-TmuxWorkspace on the file against real tmux, resolving it with the document's Resolve method, and checks the directory of each pane."
+        }
+      ]
+    },
+    {
+      "topic": "2-pane-synchronized",
+      "also": [],
+      "tmuxp": "2-pane-synchronized",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-2-pane-synchronized.yaml"
+      },
+      "yaml": "session_name: 2-pane-synchronized\nwindows:\n  - window_name: Two synchronized panes\n    panes:\n      - ssh server1\n      - ssh server2\n    options_after:\n      synchronize-panes: on",
+      "sha256": "e93c75770e86caf5e6d9ad70091734097e373a3d11ff0e155cb8eafcad946ce4",
+      "json": "{\n  \"session_name\": \"2-pane-synchronized\",\n  \"windows\": [\n    {\n      \"window_name\": \"Two synchronized panes\",\n      \"panes\": [\n        \"ssh server1\",\n        \"ssh server2\"\n      ],\n      \"options_after\": {\n        \"synchronize-panes\": \"on\"\n      }\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "main-pane-height-percentage",
+      "also": [
+        "three-pane",
+        "main-horizontal",
+        "start-directory"
+      ],
+      "tmuxp": "main-pane-height-percentage",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-main-pane-height-percentage.yaml"
+      },
+      "yaml": "session_name: main-pane-height\nstart_directory: \"~\"\nwindows:\n  - layout: main-horizontal\n    options:\n      main-pane-height: 67%\n    panes:\n      - shell_command:\n          - top\n        start_directory: \"~\"\n      - shell_command:\n          - echo \"hey\"\n      - shell_command:\n          - echo \"moo\"\n    window_name: my window name",
+      "sha256": "7858350579d1fa5a1b5da01da205c9a3888d52c1eab289e4c2246f12addb5b24",
+      "json": "{\n  \"session_name\": \"main-pane-height\",\n  \"start_directory\": \"~\",\n  \"windows\": [\n    {\n      \"layout\": \"main-horizontal\",\n      \"options\": {\n        \"main-pane-height\": \"67%\"\n      },\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"top\"\n          ],\n          \"start_directory\": \"~\"\n        },\n        {\n          \"shell_command\": [\n            \"echo \\\"hey\\\"\"\n          ]\n        },\n        {\n          \"shell_command\": [\n            \"echo \\\"moo\\\"\"\n          ]\n        }\n      ],\n      \"window_name\": \"my window name\"\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "minimal",
+      "also": [],
+      "tmuxp": "minimal",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-minimal.yaml"
+      },
+      "yaml": "session_name: My tmux session\nwindows:\n  - panes:\n      -",
+      "sha256": "3f407ac5e0dcc13771db5d16d04eec2bf4ae8ca45891162a841cb6dbef21385e",
+      "json": "{\n  \"session_name\": \"My tmux session\",\n  \"windows\": [\n    {\n      \"panes\": [\n        null\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "options",
+      "also": [
+        "main-horizontal",
+        "three-pane",
+        "start-directory"
+      ],
+      "tmuxp": "options",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-options.yaml"
+      },
+      "yaml": "session_name: test window options\nstart_directory: \"~\"\nglobal_options:\n  default-shell: /bin/sh\n  default-command: /bin/sh\noptions:\n  main-pane-height: ${MAIN_PANE_HEIGHT} # works with env variables\nwindows:\n  - layout: main-horizontal\n    options:\n      automatic-rename: on\n    panes:\n      - shell_command:\n          - man echo\n        start_directory: \"~\"\n      - shell_command:\n          - echo \"hey\"\n      - shell_command:\n          - echo \"moo\"",
+      "sha256": "05be92570cfb02b27a5b42a71ebeb791bf498684a31ffab7fef02ca078956ede",
+      "json": "{\n  \"session_name\": \"test window options\",\n  \"start_directory\": \"~\",\n  \"global_options\": {\n    \"default-shell\": \"/bin/sh\",\n    \"default-command\": \"/bin/sh\"\n  },\n  \"options\": {\n    \"main-pane-height\": \"${MAIN_PANE_HEIGHT}\"\n  },\n  \"windows\": [\n    {\n      \"layout\": \"main-horizontal\",\n      \"options\": {\n        \"automatic-rename\": \"on\"\n      },\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"man echo\"\n          ],\n          \"start_directory\": \"~\"\n        },\n        {\n          \"shell_command\": [\n            \"echo \\\"hey\\\"\"\n          ]\n        },\n        {\n          \"shell_command\": [\n            \"echo \\\"moo\\\"\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    },
+    {
+      "topic": "skip-send",
+      "also": [],
+      "tmuxp": "skip-send",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-skip-send.yaml"
+      },
+      "yaml": "session_name: Skip command execution (command-level)\nwindows:\n  - panes:\n      - shell_command:\n          # You can see this\n          - echo \"___$((11 + 1))___\"\n          # This is skipped\n          - cmd: echo \"___$((1 + 3))___\"\n            enter: false",
+      "sha256": "aa8157e1be52862ad4e7fcb9a0c3450ba5ac1ed42d2956a782771bde035ba2ad",
+      "json": "{\n  \"session_name\": \"Skip command execution (command-level)\",\n  \"windows\": [\n    {\n      \"panes\": [\n        {\n          \"shell_command\": [\n            \"echo \\\"___$((11 + 1))___\\\"\",\n            {\n              \"cmd\": \"echo \\\"___$((1 + 3))___\\\"\",\n              \"enter\": false\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "skip-send fixture",
+          "line": 79,
+          "via": "builder",
+          "checks": "Plans the file and its JSON twin with Get-TmuxWorkspacePlan and checks which commands are sent without Enter. Applies nothing."
+        }
+      ]
+    },
+    {
+      "topic": "skip-send-pane-level",
+      "also": [],
+      "tmuxp": "skip-send-pane-level",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-skip-send-pane-level.yaml"
+      },
+      "yaml": "session_name: Skip command execution (pane-level)\nwindows:\n  - panes:\n      - shell_command: echo \"___$((1 + 3))___\"\n        enter: false\n      - shell_command:\n          - echo \"___$((1 + 3))___\"\\;\n          - echo \"___$((1 + 3))___\"\n        enter: false",
+      "sha256": "4b69a17bc9f25d23477f0e354da278024f0b5edfb8bc772533ef569835a54347",
+      "json": "{\n  \"session_name\": \"Skip command execution (pane-level)\",\n  \"windows\": [\n    {\n      \"panes\": [\n        {\n          \"shell_command\": \"echo \\\"___$((1 + 3))___\\\"\",\n          \"enter\": false\n        },\n        {\n          \"shell_command\": [\n            \"echo \\\"___$((1 + 3))___\\\"\\\\;\",\n            \"echo \\\"___$((1 + 3))___\\\"\"\n          ],\n          \"enter\": false\n        }\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceCorpus.Tests.ps1",
+          "name": "skip-send pane-level fixture",
+          "line": 93,
+          "via": "builder",
+          "checks": "Plans the file and its JSON twin with Get-TmuxWorkspacePlan and checks which commands are sent without Enter. Applies nothing."
+        }
+      ]
+    },
+    {
+      "topic": "window-index",
+      "also": [],
+      "tmuxp": "window-index",
+      "source": {
+        "path": "tests/fixtures/workspace/tmuxp-v1.74.0-window-index.yaml"
+      },
+      "yaml": "session_name: Window index example\nwindows:\n  - window_name: zero\n    panes:\n      - echo \"this window's index will be zero\"\n  - window_name: five\n    panes:\n      - echo \"this window's index will be five\"\n    window_index: 5\n  - window_name: one\n    panes:\n      - echo \"this window's index will be one\"",
+      "sha256": "69b91312381a4ba3c0ab61ca1c3416e8a6038ba07d538c361e7cf1af8bd43c3a",
+      "json": "{\n  \"session_name\": \"Window index example\",\n  \"windows\": [\n    {\n      \"window_name\": \"zero\",\n      \"panes\": [\n        \"echo \\\"this window's index will be zero\\\"\"\n      ]\n    },\n    {\n      \"window_name\": \"five\",\n      \"panes\": [\n        \"echo \\\"this window's index will be five\\\"\"\n      ],\n      \"window_index\": 5\n    },\n    {\n      \"window_name\": \"one\",\n      \"panes\": [\n        \"echo \\\"this window's index will be one\\\"\"\n      ]\n    }\n  ]\n}",
+      "tests": [
+        {
+          "path": "tests/WorkspaceFiles.Tests.ps1",
+          "name": "tmuxp example catalog",
+          "line": 141,
+          "via": "loader",
+          "checks": "Imports the file with Import-TmuxWorkspace. Starts no tmux."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "workspace": {
+    "file": "examples/Guides.ps1",
+    "lang": "powershell",
+    "from": "$workspace = LibTmux.Workspace\\Import-TmuxWorkspace -Yaml @'",
+    "to": "='@",
+    "ci": {
+      "workflow": ".github/workflows/ci.yml",
+      "command": "eng/Test.ps1 -Suite Documentation"
+    }
+  }
+}

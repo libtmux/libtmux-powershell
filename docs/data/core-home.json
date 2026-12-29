@@ -1,0 +1,18 @@
+{
+  "objects": {
+    "server": "LibTmux\\Get-TmuxServer",
+    "session": "LibTmux\\Get-TmuxSession",
+    "window": "LibTmux\\Get-TmuxWindow",
+    "pane": "LibTmux\\Get-TmuxPane"
+  },
+  "capabilities": {
+    "objects": "LibTmux\\Get-TmuxPane",
+    "queries": "LibTmux\\New-TmuxQuery",
+    "traversal": "LibTmux\\Get-TmuxSnapshot",
+    "argv": "LibTmux\\Invoke-TmuxCommand",
+    "servers": "LibTmux\\Connect-TmuxServer",
+    "send-keys": "LibTmux\\Send-TmuxKey",
+    "control-mode": "LibTmux\\Watch-TmuxEvent",
+    "capture": "LibTmux\\Get-TmuxPaneContent"
+  }
+}
