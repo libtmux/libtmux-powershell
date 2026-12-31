@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # Keep review builds from reusing MSBuild workers across checkouts.
 $env:MSBUILDDISABLENODEREUSE = '1'
-$coreRevision = '43a15f53c12fcde92760f196a5c3c96829a60954'
+$coreRevision = 'd24763e6687a11a3851d7f00737c023b58b625d2'
 $coreSdk = '10.0.404'
 $portSdk = '8.0.428'
 $coreRemote = 'https://github.com/libtmux/libtmux-dotnet.git'

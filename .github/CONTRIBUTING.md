@@ -68,7 +68,7 @@ $ mise plugins install tmux 'https://github.com/libtmux/mise-tmux#v0.1.0'
 $ mise install tmux@3.3a tmux@3.8
 ```
 
-Both modules consume published .NET 0.1.2 packages, pinned in
+Both modules consume published .NET 0.4.4 packages, pinned in
 [Directory.Packages.props](../Directory.Packages.props). Restore uses NuGet.org,
 the optional `build/nuget` feed, and an isolated `build/packages` cache.
 Restore checks the committed lockfiles and stages both modules:
@@ -94,7 +94,7 @@ $ pwsh -NoLogo -NoProfile -File eng/BootstrapReview.ps1 \
     -OutputDirectory "$PWD/../libtmux-powershell-review"
 ```
 
-The bootstrap builds the .NET 0.1.2 source revision pinned in
+The bootstrap builds the .NET 0.4.4 source revision pinned in
 [BootstrapReview.ps1](../eng/BootstrapReview.ps1) under a unique prerelease
 package version.
 It writes inspected .NET archives to `feed/`, PowerShell archives to
@@ -130,7 +130,7 @@ its full Git revision, `REVIEW_VERSION` to the new identifier, and
 `CORE_PACKAGES` to a new output directory. Use absolute directory paths.
 The checkout uses its own SDK pin; avoid running this recipe while another
 task builds in that checkout. Its
-[review package recipe](https://github.com/libtmux/libtmux-dotnet/blob/v0.1.2/scripts/package-review/package_review.py)
+[review package recipe](https://github.com/libtmux/libtmux-dotnet/blob/v0.4.4/scripts/package-review/package_review.py)
 packs the shared packages, runs their native inspector and writes archive
 hashes to `provenance.json`:
 

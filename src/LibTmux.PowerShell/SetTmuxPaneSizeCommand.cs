@@ -9,6 +9,8 @@ namespace LibTmux.PowerShell;
 [UnsupportedOSPlatform("windows")]
 public sealed class SetTmuxPaneSizeCommand : TmuxCmdlet
 {
+    private ResizePaneRequest request = null!;
+
     /// <summary>Gets or sets the pane to resize.</summary>
     [Parameter(Mandatory = true, ValueFromPipeline = true, Position = 0)]
     [ValidateNotNull]
@@ -54,19 +56,28 @@ public sealed class SetTmuxPaneSizeCommand : TmuxCmdlet
                 new ArgumentException("Specify Width or Height, Direction with Adjustment, or Zoom."),
                 "Tmux.InvalidPaneSize", ErrorCategory.InvalidArgument, null));
         }
+
+        try
+        {
+            request = new ResizePaneRequest
+            {
+                Width = Width is null ? null : TmuxSize.Parse(Width),
+                Height = Height is null ? null : TmuxSize.Parse(Height),
+                Direction = ParameterSetName == "Direction" ? Direction : null,
+                Adjustment = ParameterSetName == "Direction" ? Adjustment : null,
+                Zoom = Zoom,
+            };
+        }
+        catch (FormatException exception)
+        {
+            ThrowTerminatingError(new ErrorRecord(
+                exception, "Tmux.InvalidPaneSize", ErrorCategory.InvalidArgument, null));
+        }
     }
 
     /// <inheritdoc />
     protected override void ProcessRecord()
     {
-        var request = new ResizePaneRequest
-        {
-            Width = Width,
-            Height = Height,
-            Direction = ParameterSetName == "Direction" ? Direction : null,
-            Adjustment = ParameterSetName == "Direction" ? Adjustment : null,
-            Zoom = Zoom,
-        };
         if (ShouldProcess(TmuxOwner.Describe(Pane), Zoom ? "Toggle tmux pane zoom" : "Resize tmux pane"))
         {
             if (PassThru)

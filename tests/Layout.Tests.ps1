@@ -53,6 +53,11 @@ exec $quotedTmux "`$@"
     Assert-Layout ($sized.Width -eq 43) 'pane direction was ignored'
     $sized = $sized | LibTmux\Set-TmuxPaneSize -Width '50%' -PassThru
     Assert-Layout ($sized.Width -eq 62) 'pane percentage was not preserved'
+    foreach ($size in @('101%', '2147483648')) {
+        $invalid = $null
+        try { $sized | LibTmux\Set-TmuxPaneSize -Width $size } catch { $invalid = $_ }
+        Assert-Layout ($null -ne $invalid -and $invalid.FullyQualifiedErrorId -like 'Tmux.InvalidPaneSize,*') "pane size $size was not refused before dispatch"
+    }
     Assert-Layout (@($sized | LibTmux\Set-TmuxPaneSize -Zoom).Count -eq 0) 'zoom emitted without PassThru'
     $zoomed = (Invoke-OwnedTmux $fixture -Arguments @('display-message', '-p', '-t', $sized.Id.ToString(), '#{window_zoomed_flag}')).StdOut.Trim()
     Assert-Layout ($zoomed -ceq '1') 'zoom did not toggle on'

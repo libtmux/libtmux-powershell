@@ -9,7 +9,42 @@ changelog](https://github.com/libtmux/libtmux-powershell/blob/master/CHANGELOG.m
 
 ## 0.1.3 - Unreleased
 
-No entries for `LibTmux`.
+### Breaking changes
+
+#### Use `Active` in place of `IsActive` on a window
+
+libtmux for .NET 0.4.4 removes `LibTmux.Window.IsActive`. `Active` reports the
+same state. Rename both uses:
+
+- In a criteria map, the `IsActive` key now fails with `Tmux.InvalidQuery`. Use
+  `Active`, which 0.1.2 did not accept, or the wire name `window_active`, which
+  both releases accept.
+- In a script, `$window.IsActive` is now empty outside strict mode, so
+  `Where-Object { $_.IsActive }` silently selects no window.
+
+#### Native methods and requests renamed by libtmux for .NET
+
+These reach scripts that call the native objects directly:
+
+- `Pane.EnterAsync` is `SendEnterAsync`, and `Pane.FindWindowAsync` is
+  `OpenWindowFinderAsync`.
+- Sizes in `SplitPaneRequest`, `ResizePaneRequest`, `MovePaneRequest` and
+  `DisplayPopupRequest` are `LibTmux.TmuxSize`, not strings.
+  `SplitPaneRequest.Percentage` is gone: set `Size` to `TmuxSize.Percent`.
+- The `Psmux` preview types are no longer in `LibTmux.dll`.
+
+#### Pane percentages stop at 100
+
+`Set-TmuxPaneSize` refuses a percentage above 100, or a cell count too large
+for a 32-bit integer, with the terminating error `Tmux.InvalidPaneSize` before
+it contacts tmux. Before, tmux 3.8 accepted `101%`, and tmux 3.3a refused it
+with the non-terminating error `Tmux.PaneResizeFailed`.
+
+### Bug fixes
+
+- `Stop-TmuxServer` waits for the daemon to exit, so a session can start on the
+  same socket right after it. It fails if the daemon has not exited after five
+  seconds. (#103)
 
 ## 0.1.2 - 2026-12-23
 

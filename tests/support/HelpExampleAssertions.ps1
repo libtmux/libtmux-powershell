@@ -238,7 +238,7 @@ function Get-SelectTmuxWindowHelpAssertion {
     @{
         'LibTmux\Select-TmuxWindow#1' = @{ ExpectedCount = 1; Isolated = $false; Assert = {
                 param($Result, $Context)
-                if ($Result[0].Id.ToString() -cne $Context.WindowId -or !$Result[0].IsActive) {
+                if ($Result[0].Id.ToString() -cne $Context.WindowId -or !$Result[0].Active) {
                     throw 'Window selection example did not return the active captured placement.'
                 }
             } }

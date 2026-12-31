@@ -239,7 +239,7 @@ tmux evaluates and which part runs in PowerShell, and reads nothing:
 <!-- example: readme.plan -->
 ```powershell
 $query = New-TmuxQuery -Target Window -Criteria ([ordered]@{
-    IsActive = $true
+    Active = $true
     Name = 'editor'
 })
 $plan = $query | Get-TmuxQueryPlan -DaemonVersion '3.6'
@@ -247,7 +247,7 @@ $plan = $query | Get-TmuxQueryPlan -DaemonVersion '3.6'
     ($null -ne $plan.PushedPredicate), ($null -ne $plan.ResidualPredicate)
 ```
 
-It prints `in tmux: True; here: True`: tmux evaluates `IsActive` and PowerShell
+It prints `in tmux: True; here: True`: tmux evaluates `Active` and PowerShell
 evaluates `Name`. The split depends on the tmux release the plan names.
 `-Pushdown Never` keeps everything local, and `Require` fails if any part must
 stay local.

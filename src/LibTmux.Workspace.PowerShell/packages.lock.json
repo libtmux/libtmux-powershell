@@ -4,20 +4,20 @@
     "net8.0": {
       "LibTmux": {
         "type": "Direct",
-        "requested": "[0.1.2, 0.1.2]",
-        "resolved": "0.1.2",
-        "contentHash": "k8+oSLUCXh+ycEynrc4DGQUFJk/Ls+imp42kNZDEsa4THM7RLNhz4ZocN7K73ZgVe2kQOTNp4kh3Ii7ru2aiZw==",
+        "requested": "[0.4.4, 0.4.4]",
+        "resolved": "0.4.4",
+        "contentHash": "DrSM2G4Axnzm+TYLOr8EHS6aeSjQ+sCrD7nnIbL8nnErcbixjb2bQMGUgu+kxVTVoMfAGAhwqvPK7w6qcCimkQ==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "8.0.0"
         }
       },
       "LibTmux.Workspace": {
         "type": "Direct",
-        "requested": "[0.1.2, 0.1.2]",
-        "resolved": "0.1.2",
-        "contentHash": "oYJzy1mn5GlCCbI0iut/1xq2/8GOuFOQrHns7UMdX6TpiLQ0FpZuK74Xh6By7ZS5o3YhEl3CX6Tb047B3LnR4A==",
+        "requested": "[0.4.4, 0.4.4]",
+        "resolved": "0.4.4",
+        "contentHash": "Tx5Z5A0J5Gxmmd+C8yJO3T7en3/fcFidazc/Or7oHb/WP1snNCr7LanITiiPFn5M4/Ll3jNqkgUretggqQB1Ag==",
         "dependencies": {
-          "LibTmux": "0.1.2",
+          "LibTmux": "0.4.4",
           "YamlDotNet": "18.1.0"
         }
       },
@@ -199,17 +199,17 @@
       "libtmux.powershell": {
         "type": "Project",
         "dependencies": {
-          "LibTmux": "[0.1.2, 0.1.2]",
-          "LibTmux.Query.Json": "[0.1.2, 0.1.2]"
+          "LibTmux": "[0.4.4, 0.4.4]",
+          "LibTmux.Query.Json": "[0.4.4, 0.4.4]"
         }
       },
       "LibTmux.Query.Json": {
         "type": "CentralTransitive",
-        "requested": "[0.1.2, 0.1.2]",
-        "resolved": "0.1.2",
-        "contentHash": "RqnH5BxrMMD+LayE9rKsVyuWDZUiXPRo4rbhIpa+PxpN1mjmeXbE8RW2Qrfny1bqFObusNUwC5ayLtffDSql3Q==",
+        "requested": "[0.4.4, 0.4.4]",
+        "resolved": "0.4.4",
+        "contentHash": "LhiGVJQ/xs7rrt/w+yBmHVeMx70DuY4vUCkhhSDd8jfee2rrUzxac+okCGenKcuuzS4gIC7Wp3k9PGri3KesZg==",
         "dependencies": {
-          "LibTmux": "0.1.2"
+          "LibTmux": "0.4.4"
         }
       }
     }

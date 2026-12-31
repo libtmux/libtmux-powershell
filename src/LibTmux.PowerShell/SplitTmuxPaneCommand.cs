@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Globalization;
 using System.Management.Automation;
 using System.Runtime.Versioning;
 
@@ -74,8 +73,8 @@ public sealed class SplitTmuxPaneCommand : TmuxCmdlet
             request = new SplitPaneRequest
             {
                 Direction = direction,
-                Size = Size?.ToString(CultureInfo.InvariantCulture),
-                Percentage = Percentage,
+                Size = Size is int cells ? TmuxSize.Cells(cells)
+                    : Percentage is int percentage ? TmuxSize.Percent(percentage) : null,
                 StartDirectory = StartDirectory,
                 Command = Command,
                 Attach = Activate,

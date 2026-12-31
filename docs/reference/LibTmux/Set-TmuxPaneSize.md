@@ -125,7 +125,7 @@ HelpMessage: ''
 
 ### -Height
 
-Positive height in cells or as a percentage.
+Positive height in cells or as a percentage from 1% to 100%.
 
 ```yaml
 Type: System.String
@@ -209,8 +209,8 @@ HelpMessage: ''
 
 ### -Width
 
-Positive width in cells or as a percentage such as 50%. At least one of Width or
-Height is required in the Size parameter set.
+Positive width in cells or as a percentage from 1% to 100%. At least one of
+Width or Height is required in the Size parameter set.
 
 ```yaml
 Type: System.String

@@ -58,7 +58,7 @@ Capture the existing endpoint selected by $SocketPath, then select active window
 $snapshot = LibTmux\New-TmuxServer -SocketPath $SocketPath |
     LibTmux\Get-TmuxSnapshot
 $snapshot.Windows |
-    LibTmux\Select-TmuxWindow -Criteria @{ IsActive = $true }
+    LibTmux\Select-TmuxWindow -Criteria @{ Active = $true }
 ```
 
 ## PARAMETERS

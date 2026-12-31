@@ -42,9 +42,9 @@ Set a pane's width in a window with a horizontal split:
 $pane | Set-TmuxPaneSize -Width '40' -PassThru
 ```
 
-Dimensions also accept percentages such as `'50%'`. tmux clamps sizes that do
-not fit, so read the replacement handle for the result. `-Direction` with
-`-Adjustment` moves a pane edge instead.
+Dimensions also accept percentages from `'1%'` to `'100%'`. tmux clamps sizes
+that do not fit, so read the replacement handle for the result. `-Direction`
+with `-Adjustment` moves a pane edge instead.
 
 Toggle a pane's zoom:
 
